@@ -6,8 +6,7 @@ import pandas as pd
 
 from app import figures
 from remittrend import artifacts, config, dataset, trend
-from remittrend import forecast as forecasting
-from remittrend.models.base import EXCHANGE_RATE, TARGET, TARGET_YOY, hold_indicators
+from remittrend.models.base import EXCHANGE_RATE, TARGET, TARGET_YOY
 
 OUTPUTS = {out.key: out for out in config.OUTPUTS}
 HORIZONS = (3, 6, 12)
@@ -55,13 +54,6 @@ def _require(*keys: str) -> list:
     if missing:
         raise NotReady(missing)
     return [_cached(OUTPUTS[key].path, _read_output) for key in keys]
-
-
-def _model(key: str):
-    path = config.MODELS_DIR / f"{key}.joblib"
-    if not path.is_file():
-        raise NotReady([path.relative_to(config.ROOT).as_posix()])
-    return _cached(path, lambda p: forecasting.load_model(key, p.parent))
 
 
 def pipeline_status() -> dict:
@@ -549,32 +541,9 @@ def seasonality() -> dict:
 
 # ---- relationships ----
 
-FEATURE_LABELS = {
-    "remittance_yoy_lag": "Remittance change, {n} months earlier",
-    "remittance_yoy_mean": "Remittance change, average of the last {n} months",
-    "php_per_usd_yoy_pct_lag": "Exchange rate change, {n} months earlier",
-    "inflation_yoy_pct_lag": "Inflation, {n} months earlier",
-}
-
-
-def _feature_label(name: str) -> str:
-    if name == "month":
-        return "Calendar month"
-    for prefix, label in FEATURE_LABELS.items():
-        if name.startswith(prefix):
-            n = int(name[len(prefix):])
-            return label.format(n=n).replace("1 months", "1 month")
-    return name
-
-
-def _is_indicator_feature(name: str) -> bool:
-    return name.startswith(("php_per_usd", "inflation"))
-
-
 def relationships() -> dict:
-    monthly, analysis, metrics = _require("monthly", "analysis", "metrics")
+    monthly, analysis = _require("monthly", "analysis")
     related = analysis["relationship"]
-    models = _model_rows(metrics)
     months = monthly.index
     observations = len(monthly) - 1
     threshold = 1.96 / observations**0.5
@@ -624,57 +593,6 @@ def relationships() -> dict:
                 "figure": figures.lag_bars(item["correlations"], threshold),
             }
         )
-
-    importance = []
-    for key in ("rf_x", "xgb_x"):
-        row = models[key]
-        items = row["feature_importance"]
-        labels = [_feature_label(item["feature"]) for item in items]
-        values = [item["importance"] * 100 for item in items]
-        colors = [
-            figures.SERIES[1] if _is_indicator_feature(item["feature"]) else figures.SERIES[0]
-            for item in items
-        ]
-        chart = figures.ranked_bars(labels, values, highlight=None, x_title="Share of importance, percent",
-                                    value_format=".1f", suffix="%")
-        chart["data"][0]["marker"]["color"] = colors
-        importance.append(
-            {
-                "key": key,
-                "model": row["name"],
-                "indicator_share": sum(
-                    item["importance"] for item in items if _is_indicator_feature(item["feature"])
-                ) * 100,
-                "figure": chart,
-            }
-        )
-
-    coefficients = [
-        {
-            "model": models[key]["name"],
-            "term": _feature_label(term["term"]),
-            "coefficient": term["coefficient"],
-            "p_value": term["p_value"],
-            "significant": term["p_value"] < related["significance"],
-        }
-        for key in ("arimax", "sarimax")
-        for term in models[key]["coefficients"]
-    ]
-    effect = [
-        {
-            "without": models[row["without"]]["name"],
-            "with": models[row["with"]]["name"],
-            "rmse_without": row["rmse_without"],
-            "rmse_with": row["rmse_with"],
-            "change_pct": _pct(row["rmse_with"], row["rmse_without"]),
-            "improves": row["improves"],
-            "rolling_without": row["rolling_without"],
-            "rolling_with": row["rolling_with"],
-            "rolling_change_pct": _pct(row["rolling_with"], row["rolling_without"]),
-            "improves_rolling": row["improves_rolling"],
-        }
-        for row in metrics["indicator_effect"]
-    ]
 
     # The same tests on the months after the pandemic swings, beside the whole period.
     def summary(item: dict) -> dict:
@@ -737,13 +655,8 @@ def relationships() -> dict:
         "series": series,
         "stationarity": related["stationarity"],
         "sensitivity": sensitivity,
-        "rolling_windows": len(metrics["rolling_origins"]),
         "indicators": indicators,
         "overlap": related["indicator_overlap"],
-        "importance": importance,
-        "coefficients": coefficients,
-        "indicator_lag": metrics["indicator_lag"],
-        "effect": effect,
     }
 
 
@@ -765,7 +678,7 @@ def models(selected: str | None) -> dict:
     table = [
         {
             name: row.get(name)
-            for name in ("key", "name", "family", "candidate", "uses_indicators", "spec",
+            for name in ("key", "name", "family", "candidate", "spec",
                          "training_rows", "mae", "rmse", "mape", "rolling_rmse", "coverage",
                          "interval_method")
         }
@@ -850,11 +763,6 @@ def models(selected: str | None) -> dict:
                 for row in sorted(metrics["models"], key=lambda row: row["rolling_rmse"])
             ],
         },
-        "with_actual_indicators": [
-            {"name": row["name"], "rmse_held": row["rmse"], "rmse_actual": row["with_actual_indicators"]["rmse"]}
-            for row in ranked
-            if row.get("with_actual_indicators")
-        ],
     }
 
 
@@ -868,7 +776,6 @@ def models_csv() -> tuple[str, str]:
                 "model": row["name"],
                 "main_model": row["key"] == metrics["best_model"],
                 "family": row["family"],
-                "uses_indicators": row["uses_indicators"],
                 "test_mae_usd_million": row["mae"],
                 "test_rmse_usd_million": row["rmse"],
                 "test_mape_pct": row["mape"],
@@ -890,19 +797,7 @@ def _csv(table: pd.DataFrame) -> str:
 
 # ---- forecast ----
 
-def _number(text: str | None, name: str, low: float, high: float) -> float | None:
-    if text is None or text == "":
-        return None
-    try:
-        value = float(text)
-    except ValueError as error:
-        raise BadRequest(f"{name} must be a number.") from error
-    if not (low <= value <= high):
-        raise BadRequest(f"{name} must be between {low:g} and {high:g}.")
-    return value
-
-
-def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, inflation: str | None) -> dict:
+def forecast(model: str | None, horizon: str | None) -> dict:
     monthly, forecasts, metrics = _require("monthly", "forecasts", "metrics")
     rows = _model_rows(metrics)
     key = model or metrics["best_model"]
@@ -914,16 +809,11 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
         raise BadRequest("The number of months must be a whole number.") from error
     if months_ahead not in HORIZONS:
         raise BadRequest(f"Choose {_join([str(h) for h in HORIZONS[:-1]])} or {HORIZONS[-1]} months.")
-    rate = _number(exchange_rate, "The exchange rate", 30, 120)
-    price_change = _number(inflation, "The inflation rate", -5, 30)
 
     chosen = rows[key]
-    defaults = forecasts["assumptions"]
     saved = forecasts["models"][key]
-    baseline = {"months": forecasts["months"][:months_ahead],
-                **{name: saved[name][:months_ahead] for name in ("mean", "lower", "upper")}}
-    custom = rate is not None or price_change is not None
-    table = forecasting.forecast_table(_model(key), months_ahead, rate, price_change) if custom else baseline
+    table = {"months": forecasts["months"][:months_ahead],
+             **{name: saved[name][:months_ahead] for name in ("mean", "lower", "upper")}}
 
     cash = monthly[TARGET]
     recent = cash.iloc[-HISTORY_MONTHS_ON_FORECAST_CHART:]
@@ -940,15 +830,14 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
                 "upper": table["upper"][index],
                 "last_year": last_year,
                 "change_pct": _pct(mean, last_year) if last_year else None,
-                "difference": mean - baseline["mean"][index],
             }
         )
 
     total = sum(table["mean"])
     last_year_total = sum(row["last_year"] for row in result_rows if row["last_year"])
     first, last = (pd.Period(table["months"][i], freq="M") for i in (0, -1))
-    # Every model's total for the same months, with the indicators held, so the
-    # reader can see how far the models agree.
+    # Every model's total for the same months, so the reader can see how far the
+    # models agree.
     metric = metrics["selection"]["metric"]
     comparison = sorted(
         (
@@ -967,33 +856,10 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
     for item in comparison:
         item["change_pct"] = _pct(item["total"], last_year_total) if last_year_total else None
 
-    # The indicator values this forecast was given, against the range the model was fitted on.
-    indicator_range = None
-    trained = (forecasts.get("trained_range") or {}).get(key)
-    if trained:
-        given = hold_indicators(monthly, months_ahead, rate, price_change)
-        change = given["php_per_usd_yoy_pct"]
-        price = float(given["inflation_yoy_pct"].iloc[0])
-        indicator_range = {
-            "exchange_rate_change": {
-                "trained": trained["php_per_usd_yoy_pct"],
-                "given": [float(change.min()), float(change.max())],
-                "outside": bool(
-                    change.min() < trained["php_per_usd_yoy_pct"][0]
-                    or change.max() > trained["php_per_usd_yoy_pct"][1]
-                ),
-            },
-            "inflation": {
-                "trained": trained["inflation_yoy_pct"],
-                "given": price,
-                "outside": not (trained["inflation_yoy_pct"][0] <= price <= trained["inflation_yoy_pct"][1]),
-            },
-        }
-
     return {
         "comparison": comparison,
         "comparison_error": "rolling" if metric == "rolling_rmse" else "test",
-        "model": {name: chosen[name] for name in ("key", "name", "family", "uses_indicators", "spec")}
+        "model": {name: chosen[name] for name in ("key", "name", "family", "spec")}
         | {
             "has_intervals": table["lower"][0] is not None,
             "interval_method": chosen["interval_method"],
@@ -1006,7 +872,6 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
                 {
                     "key": row["key"],
                     "name": row["name"],
-                    "uses_indicators": row["uses_indicators"],
                     "is_main": row["key"] == metrics["best_model"],
                 }
                 for row in metrics["models"]
@@ -1015,15 +880,6 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
         },
         "last_observed": _long(monthly.index[-1]),
         "period": _span(first, last),
-        "assumptions": {
-            "exchange_rate": {"default": defaults[EXCHANGE_RATE], "used": rate if rate is not None else defaults[EXCHANGE_RATE]},
-            "inflation": {"default": defaults["inflation_yoy_pct"], "used": price_change if price_change is not None else defaults["inflation_yoy_pct"]},
-            "custom": custom,
-            "indicator_lag": metrics["indicator_lag"],
-            # Whether the entered values moved this model's forecast at all.
-            "changed_forecast": any(abs(row["difference"]) > 1e-6 for row in result_rows),
-            "range": indicator_range,
-        },
         "total": {
             "forecast": total,
             "last_year": last_year_total,
@@ -1040,9 +896,9 @@ def forecast(model: str | None, horizon: str | None, exchange_rate: str | None, 
     }
 
 
-def forecast_csv(model, horizon, exchange_rate, inflation) -> tuple[str, str]:
+def forecast_csv(model, horizon) -> tuple[str, str]:
     """The forecast table as CSV text, and a file name for the download."""
-    result = forecast(model, horizon, exchange_rate, inflation)
+    result = forecast(model, horizon)
     table = pd.DataFrame(result["rows"]).rename(
         columns={
             "forecast": "forecast_usd_million",
@@ -1050,12 +906,9 @@ def forecast_csv(model, horizon, exchange_rate, inflation) -> tuple[str, str]:
             "upper": "upper_95_usd_million",
             "last_year": "same_month_a_year_earlier_usd_million",
             "change_pct": "change_from_a_year_earlier_pct",
-            "difference": "effect_of_assumptions_usd_million",
         }
     )
     table.insert(1, "model", result["model"]["name"])
-    table["assumed_php_per_usd"] = result["assumptions"]["exchange_rate"]["used"]
-    table["assumed_inflation_pct"] = result["assumptions"]["inflation"]["used"]
     first, last = result["rows"][0]["month"], result["rows"][-1]["month"]
     return _csv(table), f"remittrend_forecast_{result['model']['key']}_{first}_to_{last}.csv"
 

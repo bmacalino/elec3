@@ -23,7 +23,7 @@ def tables(data):
 
 
 def test_tables_are_numbered_and_not_empty(tables):
-    assert len(tables) == 13
+    assert len(tables) == 12
     assert list(tables) == sorted(tables)
     for name, table in tables.items():
         assert len(table) > 0, name
@@ -46,12 +46,12 @@ def test_model_table_matches_the_saved_comparison(tables, data):
 
 def test_forecast_table_leads_with_the_main_model_and_its_interval(tables, data):
     forecasts, metrics = data["forecasts"], data["metrics"]
-    table = tables["11_forecast"]
+    table = tables["10_forecast"]
     assert list(table["month"]) == forecasts["months"]
     assert "(main model)" in table.columns[1]
     assert list(table.iloc[:, 1]) == pytest.approx(forecasts["models"][metrics["best_model"]]["mean"])
     assert (table["main_model_lower_95"] < table.iloc[:, 1]).all()
-    assert len(table.columns) == 1 + 3 + 7  # month, main with interval, seven other models
+    assert len(table.columns) == 1 + 3 + 2  # month, main with interval, two other models
 
 
 def test_relationship_tables_cover_the_whole_period_and_both_checks(tables):

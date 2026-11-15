@@ -19,7 +19,7 @@ def client(tmp_path):
 def ready():
     """Skip tests of the data routes until the pipeline has produced its files."""
     missing = [key for key, path in OUTPUTS.items() if not path.is_file()]
-    if missing or not (config.MODELS_DIR / "sarimax.joblib").is_file():
+    if missing or not (config.MODELS_DIR / "sarima.joblib").is_file():
         pytest.skip("the pipeline has not been run")
 
 
@@ -204,8 +204,6 @@ def test_relationships_page_reports_the_robustness_checks(client, ready):
     assert sensitivity["same_conclusion"] == (len(verdicts) == 1)
     for row in body["stationarity"]:
         assert row["level"]["verdict"] in {"stationary", "not stationary", "tests disagree"}
-    for row in body["effect"]:
-        assert row["improves_rolling"] == (row["rolling_with"] < row["rolling_without"])
 
 
 def test_models_page_ranks_by_the_selection_rule(client, metrics):
@@ -245,19 +243,18 @@ def test_forecast_defaults_to_the_main_model_and_twelve_months(client, ready, sa
     assert body["horizon"] == 12
     assert len(body["rows"]) == 12
     assert body["rows"][0]["month"] == str(saved_monthly.index[-1] + 1)
-    assert not body["assumptions"]["custom"]
     main = next(option for option in body["options"]["models"] if option["is_main"])
     assert body["model"]["key"] == main["key"]
-    assert len(body["options"]["models"]) == 8
+    assert len(body["options"]["models"]) == 3
     # Every model's total for the same months, most accurate first.
-    assert len(body["comparison"]) == 8
+    assert len(body["comparison"]) == 3
     assert body["comparison"][0]["is_main"]
     own = next(row for row in body["comparison"] if row["key"] == body["model"]["key"])
     assert own["total"] == pytest.approx(body["total"]["forecast"])
 
 
 def test_every_model_forecasts_with_an_interval(client, ready):
-    for key, method in [("sarima", "model"), ("xgb", "backtest"), ("rf_x", "backtest")]:
+    for key, method in [("arima", "model"), ("sarima", "model"), ("xgb", "backtest")]:
         body = client.get(f"/api/forecast?model={key}&horizon=6").get_json()
         assert len(body["rows"]) == 6
         assert body["model"]["has_intervals"]
@@ -265,52 +262,23 @@ def test_every_model_forecasts_with_an_interval(client, ready):
         assert all(row["lower"] < row["forecast"] < row["upper"] for row in body["rows"])
 
 
-def test_assumptions_change_only_models_that_use_the_indicators(client, ready):
-    query = "horizon=12&exchange_rate=70&inflation=10"
-    with_indicators = client.get(f"/api/forecast?model=sarimax&{query}").get_json()
-    assert with_indicators["assumptions"]["custom"]
-    assert with_indicators["assumptions"]["changed_forecast"]
-    lag = with_indicators["assumptions"]["indicator_lag"]
-    differences = [row["difference"] for row in with_indicators["rows"]]
-    assert all(abs(d) < 1e-6 for d in differences[:lag])
-    assert all(abs(d) > 1e-6 for d in differences[lag:])
-
-    plain = client.get(f"/api/forecast?model=sarima&{query}").get_json()
-    assert not plain["assumptions"]["changed_forecast"]
-    assert plain["assumptions"]["range"] is None
-
-
-def test_forecast_reports_values_outside_the_fitted_range(client, ready):
-    inside = client.get("/api/forecast?model=xgb_x").get_json()["assumptions"]["range"]
-    low, high = inside["inflation"]["trained"]
-    assert low < high
-    assert inside["inflation"]["outside"] == (not low <= inside["inflation"]["given"] <= high)
-
-    extreme = client.get("/api/forecast?model=xgb_x&inflation=25&exchange_rate=110").get_json()
-    limits = extreme["assumptions"]["range"]
-    assert limits["inflation"]["given"] == 25
-    assert limits["inflation"]["outside"]
-    assert limits["exchange_rate_change"]["outside"]
-
-
 def test_forecast_csv_download_matches_the_page(client, ready):
-    query = "model=sarimax&horizon=6&exchange_rate=65"
+    query = "model=sarima&horizon=6"
     page = client.get(f"/api/forecast?{query}").get_json()
     response = client.get(f"/api/forecast.csv?{query}")
     assert response.status_code == 200
     assert response.mimetype == "text/csv"
-    assert "remittrend_forecast_sarimax_" in response.headers["Content-Disposition"]
+    assert "remittrend_forecast_sarima_" in response.headers["Content-Disposition"]
     lines = response.get_data(as_text=True).strip().splitlines()
     header = lines[0].split(",")
     assert header[:3] == ["month", "model", "forecast_usd_million"]
     assert len(lines) == 7
     first = dict(zip(header, lines[1].split(",")))
     assert float(first["forecast_usd_million"]) == pytest.approx(page["rows"][0]["forecast"])
-    assert float(first["assumed_php_per_usd"]) == 65
 
 
 @pytest.mark.parametrize(
-    "query", ["model=nope", "horizon=5", "horizon=abc", "exchange_rate=abc", "exchange_rate=5", "inflation=99"]
+    "query", ["model=nope", "horizon=5", "horizon=abc"]
 )
 def test_bad_forecast_requests_are_rejected(client, ready, query):
     for route in ("forecast", "forecast.csv"):

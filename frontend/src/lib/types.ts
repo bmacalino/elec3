@@ -147,7 +147,6 @@ export type Relationships = {
     same_conclusion: boolean
     helps_predict: boolean
   }
-  rolling_windows: number
   indicators: {
     key: string
     label: string
@@ -161,27 +160,6 @@ export type Relationships = {
     figure: Figure
   }[]
   overlap: { correlation: number; variance_inflation_factor: number }
-  importance: { key: string; model: string; indicator_share: number; figure: Figure }[]
-  coefficients: {
-    model: string
-    term: string
-    coefficient: number
-    p_value: number
-    significant: boolean
-  }[]
-  indicator_lag: number
-  effect: {
-    without: string
-    with: string
-    rmse_without: number
-    rmse_with: number
-    change_pct: number
-    improves: boolean
-    rolling_without: number
-    rolling_with: number
-    rolling_change_pct: number
-    improves_rolling: boolean
-  }[]
 }
 
 export type ModelRow = {
@@ -189,7 +167,6 @@ export type ModelRow = {
   name: string
   family: "statistical" | "machine learning" | "reference"
   candidate: boolean
-  uses_indicators: boolean
   spec: string
   training_rows: number
   mae: number
@@ -233,7 +210,6 @@ export type Models = {
     origins: string[]
     rows: { key: string; name: string; rmse: number[]; mean: number }[]
   }
-  with_actual_indicators: { name: string; rmse_held: number; rmse_actual: number }[]
 }
 
 export type Forecast = {
@@ -241,7 +217,6 @@ export type Forecast = {
     key: string
     name: string
     family: string
-    uses_indicators: boolean
     has_intervals: boolean
     interval_method: "model" | "backtest" | null
     spec: string
@@ -250,22 +225,10 @@ export type Forecast = {
   horizon: number
   options: {
     horizons: number[]
-    models: { key: string; name: string; uses_indicators: boolean; is_main: boolean }[]
+    models: { key: string; name: string; is_main: boolean }[]
   }
   last_observed: string
   period: string
-  assumptions: {
-    exchange_rate: { default: number; used: number }
-    inflation: { default: number; used: number }
-    custom: boolean
-    indicator_lag: number
-    changed_forecast: boolean
-    /** The indicator values given to the model against the range it was fitted on. */
-    range: {
-      exchange_rate_change: { trained: [number, number]; given: [number, number]; outside: boolean }
-      inflation: { trained: [number, number]; given: number; outside: boolean }
-    } | null
-  }
   total: { forecast: number; last_year: number; change_pct: number | null }
   comparison: {
     key: string
@@ -284,7 +247,6 @@ export type Forecast = {
     upper: number | null
     last_year: number | null
     change_pct: number | null
-    difference: number
   }[]
 }
 

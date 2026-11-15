@@ -116,7 +116,7 @@ def tables(data: dict | None = None) -> dict[str, pd.DataFrame]:
         coverage = row["coverage"]
         comparison.append({
             "model": row["name"], "family": row["family"], "main_model": row["key"] == best,
-            "uses_indicators": row["uses_indicators"], "settings": row["spec"],
+            "settings": row["spec"],
             "training_rows": row["training_rows"],
             "test_mae": row["mae"], "test_rmse": row["rmse"], "test_mape_pct": row["mape"],
             "rolling_rmse": row["rolling_rmse"],
@@ -130,13 +130,6 @@ def tables(data: dict | None = None) -> dict[str, pd.DataFrame]:
         {"model": row["name"], "data_to": window["origin"], "rmse": window["rmse"],
          "mae": window["mae"], "mape_pct": window["mape"], "settings": window["spec"]}
         for row in order for window in row["rolling"]
-    ]
-    effect = [
-        {"without_indicators": rows[e["without"]]["name"], "with_indicators": rows[e["with"]]["name"],
-         "test_rmse_without": e["rmse_without"], "test_rmse_with": e["rmse_with"],
-         "rolling_rmse_without": e["rolling_without"], "rolling_rmse_with": e["rolling_with"],
-         "lower_error_on_test": e["improves"], "lower_error_on_rolling": e["improves_rolling"]}
-        for e in metrics["indicator_effect"]
     ]
 
     predictions = pd.DataFrame({"month": metrics["test"]["months"], "actual": metrics["test"]["actual"]})
@@ -183,11 +176,10 @@ def tables(data: dict | None = None) -> dict[str, pd.DataFrame]:
         "06_granger_tests": pd.DataFrame(granger),
         "07_model_comparison": pd.DataFrame(comparison),
         "08_rolling_windows": pd.DataFrame(rolling),
-        "09_indicator_effect": pd.DataFrame(effect),
-        "10_test_predictions": predictions,
-        "11_forecast": forecast,
-        "12_sources_by_year": sources,
-        "13_top_countries": countries,
+        "09_test_predictions": predictions,
+        "10_forecast": forecast,
+        "11_sources_by_year": sources,
+        "12_top_countries": countries,
     }
 
 
@@ -458,7 +450,7 @@ def write_manifest(path: Path = config.MANIFEST_PATH) -> dict:
         },
         "settings": {
             name: getattr(config, name)
-            for name in ("STUDY_START", "STUDY_END", "TEST_MONTHS", "FORECAST_HORIZON", "INDICATOR_LAG",
+            for name in ("STUDY_START", "STUDY_END", "TEST_MONTHS", "FORECAST_HORIZON",
                          "ROLLING_WINDOWS", "ROLLING_STEP", "MODEL_SELECTION",
                          "INTERVAL_BACKTEST_ORIGINS", "RELATIONSHIP_RECENT_START",
                          "SEASONAL_PERIOD", "RANDOM_SEED", "TREND_STABLE_BAND_PCT")

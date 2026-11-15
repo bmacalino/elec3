@@ -5,7 +5,7 @@ import pandas as pd
 from scipy import stats
 
 from remittrend import config
-from remittrend.models.base import INDICATOR_COLUMNS, TARGET, Forecaster, hold_indicators
+from remittrend.models.base import TARGET, Forecaster
 
 
 def split(monthly: pd.DataFrame) -> tuple[pd.PeriodIndex, pd.PeriodIndex]:
@@ -29,23 +29,10 @@ def forecast_at(
     monthly: pd.DataFrame,
     origin: pd.Period,
     horizon: int = config.FORECAST_HORIZON,
-    indicators: str = "held",
 ) -> dict:
-    """Score a model already fitted on the months up to the origin.
-
-    indicators="held": the exchange rate and inflation stay at their last
-    observed values, as they would for a forecast made at the origin.
-    indicators="actual": the model is given the values that later occurred,
-    which no real forecast could have; reported only as a comparison.
-    """
-    history = monthly.loc[:origin]
+    """Score a model already fitted on the months up to the origin."""
     actual = monthly.loc[origin + 1 : origin + horizon]
-    if indicators == "actual":
-        future = actual[list(INDICATOR_COLUMNS)]
-    else:
-        future = hold_indicators(history, horizon)
-
-    predicted = fitted.forecast(horizon, future)
+    predicted = fitted.forecast(horizon)
     values = actual[TARGET].to_numpy(dtype=float)
     result = {
         "origin": str(origin),
@@ -67,10 +54,9 @@ def evaluate_at(
     monthly: pd.DataFrame,
     origin: pd.Period,
     horizon: int = config.FORECAST_HORIZON,
-    indicators: str = "held",
 ) -> dict:
     """Fit on the months up to the origin, forecast the next `horizon` months, score them."""
-    return forecast_at(model.fit(monthly.loc[:origin]), monthly, origin, horizon, indicators)
+    return forecast_at(model.fit(monthly.loc[:origin]), monthly, origin, horizon)
 
 
 def rolling_origins(

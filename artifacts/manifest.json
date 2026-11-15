@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-13T17:11:31+08:00",
+ "generated": "2026-11-15T01:15:48+08:00",
  "study_period": {
   "start": "2019-01",
   "end": "2026-06",
@@ -31,7 +31,6 @@
   "STUDY_END": null,
   "TEST_MONTHS": 12,
   "FORECAST_HORIZON": 12,
-  "INDICATOR_LAG": 3,
   "ROLLING_WINDOWS": 5,
   "ROLLING_STEP": 6,
   "MODEL_SELECTION": "rolling",
@@ -107,23 +106,23 @@
   },
   {
    "file": "artifacts/analysis.json",
-   "sha256": "3ce2c443a98362183db3c991a4b4790ff881eace5e5dca223101f7b2459ae2f5"
+   "sha256": "9e1ca27b17d1ebf2ec49b658c1a76e1e6c225e13806219a265f8c2859b11d8ba"
   },
   {
    "file": "artifacts/metrics.json",
-   "sha256": "b264aea133a4c162db154d2a0978082bd2fa73b10f6a14543d15e24877555fab"
+   "sha256": "7e47eeda8de298330fb391ae0edeb56d724258db2e82622cb76c139b3522115f"
   },
   {
    "file": "artifacts/forecasts.json",
-   "sha256": "1f7fd64534574122755ea80c726968e0035a7548de0dde7b5ffae8302134f9e3"
+   "sha256": "09b6f49898b837b833f339ad3a26c28a24cf22f54226907157a5950293e3ee35"
   }
  ],
  "software": {
-  "python": "3.11.9",
-  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.13.7",
+  "platform": "Windows-11-10.0.26200-SP0",
   "pandas": "3.0.6",
   "numpy": "2.4.6",
-  "scipy": "1.17.1",
+  "scipy": "1.18.1",
   "statsmodels": "0.15.0",
   "scikit-learn": "1.9.1",
   "xgboost": "3.2.0",

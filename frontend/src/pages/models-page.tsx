@@ -219,30 +219,6 @@ export function ModelsPage() {
                 </Table>
               </TableCard>
             </section>
-
-            <TableCard
-              title="Indicator models: fair test against a test with hindsight"
-              description="RMSE in US$ million on the latest window. In the fair test the exchange rate and inflation stay at their values in the last training month, as they would for a real forecast. The hindsight column gives the models the values that later occurred; it is shown for comparison only."
-            >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Model</TableHead>
-                    <NumHead>Fair test</NumHead>
-                    <NumHead>With hindsight</NumHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.with_actual_indicators.map((row) => (
-                    <TableRow key={row.name}>
-                      <TableCell>{row.name}</TableCell>
-                      <Num>{decimal(row.rmse_held, 1)}</Num>
-                      <Num>{decimal(row.rmse_actual, 1)}</Num>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableCard>
           </>
         )
       }}

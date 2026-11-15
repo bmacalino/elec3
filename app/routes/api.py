@@ -47,7 +47,7 @@ def download(text: str, filename: str) -> Response:
 
 
 def forecast_arguments() -> tuple:
-    return tuple(request.args.get(name) for name in ("model", "horizon", "exchange_rate", "inflation"))
+    return tuple(request.args.get(name) for name in ("model", "horizon"))
 
 
 @api.get("/history.csv")

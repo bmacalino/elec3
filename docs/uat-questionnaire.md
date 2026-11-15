@@ -24,7 +24,7 @@ Please do each task in the dashboard and write your answer. Tell the facilitator
 | 5 | On **Seasonality**, in which month are remittances usually highest? | | ☐ Yes ☐ No |
 | 6 | On **Relationships**, does the exchange rate help predict remittances? | | ☐ Yes ☐ No |
 | 7 | On **Forecast**, what is the forecast for December 2026? | | ☐ Yes ☐ No |
-| 8 | On **Forecast**, choose the SARIMAX model and assume 65 pesos per US dollar. Did the forecast change? | | ☐ Yes ☐ No |
+| 8 | On **Forecast**, choose the SARIMA model. Is its forecast total higher or lower than the main model's? | | ☐ Yes ☐ No |
 | 9 | On **Model comparison**, which model is the most accurate? | | ☐ Yes ☐ No |
 | 10 | On **Sources and countries**, which country sent the most in 2025, and what share? | | ☐ Yes ☐ No |
 

@@ -26,9 +26,6 @@ SEASONAL_PERIOD = 12
 RANDOM_SEED = 42
 # Months forecast ahead, in the model comparison and on the dashboard.
 FORECAST_HORIZON = 12
-# The exchange rate and inflation enter the models with at least this lag, so
-# the first months of a forecast rely on values already observed.
-INDICATOR_LAG = 3
 # The 12-month comparison is repeated on earlier windows, each starting this
 # many months before the next. The last window is the testing period.
 ROLLING_WINDOWS = 5

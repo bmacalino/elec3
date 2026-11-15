@@ -10,60 +10,30 @@ import pytest
 
 from remittrend import artifacts, config, evaluate, forecast
 from remittrend.models import arima, ml
-from remittrend.models.base import (
-    EXCHANGE_RATE,
-    TARGET,
-    TARGET_YOY,
-    SeasonalNaive,
-    hold_indicators,
-)
+from remittrend.models.base import TARGET, TARGET_YOY, SeasonalNaive
 from tests.conftest import month
 
 ORIGIN = month("2025-06")
 
 
-def sarima(uses_indicators=False):
-    key = "sarimax" if uses_indicators else "sarima"
-    return arima.ArimaForecaster(key, key.upper(), (1, 0, 1), (1, 1, 0, 12), "c", uses_indicators)
+def sarima():
+    return arima.ArimaForecaster("sarima", "SARIMA", (1, 0, 1), (1, 1, 0, 12), "c")
 
 
-def forest(uses_indicators=False):
-    params = {"n_estimators": 50, "max_depth": 3, "min_samples_leaf": 3}
-    return ml.TreeForecaster("rf", "Random Forest", "random_forest", params, uses_indicators)
-
-
-def boosted(uses_indicators=False):
+def boosted():
     params = {"n_estimators": 50, "max_depth": 2, "learning_rate": 0.1}
-    return ml.TreeForecaster("xgb", "XGBoost", "xgboost", params, uses_indicators)
+    return ml.TreeForecaster("xgb", "XGBoost", "xgboost", params)
 
 
 # ---- inputs ----
 
-def test_held_indicators_carry_the_last_values_forward(monthly):
-    history = monthly.loc[:ORIGIN]
-    future = hold_indicators(history, 12)
-    assert list(future.index) == list(pd.period_range("2025-07", "2026-06", freq="M"))
-    assert (future[EXCHANGE_RATE] == history[EXCHANGE_RATE].iloc[-1]).all()
-    assert (future["inflation_yoy_pct"] == history["inflation_yoy_pct"].iloc[-1]).all()
-    # Year-on-year change of the held rate against the rate observed a year earlier.
-    expected = (history[EXCHANGE_RATE].iloc[-1] / history.loc[month("2024-07"), EXCHANGE_RATE] - 1) * 100
-    assert future.loc[month("2025-07"), "php_per_usd_yoy_pct"] == pytest.approx(expected)
-
-
-def test_assumed_indicators_replace_the_held_values(monthly):
-    future = hold_indicators(monthly.loc[:ORIGIN], 6, exchange_rate=60.0, inflation=4.0)
-    assert (future[EXCHANGE_RATE] == 60.0).all()
-    assert (future["inflation_yoy_pct"] == 4.0).all()
-
-
-@pytest.mark.parametrize("uses_indicators", [False, True])
-def test_features_use_only_earlier_months(monthly, uses_indicators):
+def test_features_use_only_earlier_months(monthly):
     cut = month("2023-06")
-    original = ml.make_features(monthly, uses_indicators)
+    original = ml.make_features(monthly)
     changed = monthly.copy()
     numeric = changed.columns.drop("preliminary")
     changed.loc[cut:, numeric] = changed.loc[cut:, numeric] * 3 + 100
-    after = ml.make_features(changed, uses_indicators)
+    after = ml.make_features(changed)
     # Features up to and including the cut month are unaffected by that month's own values.
     pd.testing.assert_frame_equal(original.loc[:cut], after.loc[:cut])
     assert not original.loc[cut + 1 :].equals(after.loc[cut + 1 :])
@@ -144,27 +114,9 @@ def test_sarima_forecast_has_intervals_around_the_mean(monthly):
     assert width.iloc[-1] > width.iloc[0]
 
 
-def test_assumptions_reach_sarimax_only_after_the_indicator_lag(monthly):
+def test_xgboost_forecasts_in_us_dollars(monthly):
     history = monthly.loc[:ORIGIN]
-    model = sarima(uses_indicators=True).fit(history)
-    held = model.forecast(12)["mean"]
-    assumed = model.forecast(12, hold_indicators(history, 12, exchange_rate=70.0, inflation=10.0))["mean"]
-    lag = config.INDICATOR_LAG
-    assert np.allclose(held.iloc[:lag], assumed.iloc[:lag])
-    assert not np.allclose(held.iloc[lag:], assumed.iloc[lag:])
-    # A model without indicators ignores the assumption.
-    plain = sarima().fit(history)
-    assert np.allclose(
-        plain.forecast(12)["mean"],
-        plain.forecast(12, hold_indicators(history, 12, exchange_rate=70.0, inflation=10.0))["mean"],
-    )
-
-
-@pytest.mark.parametrize("build", [forest, boosted])
-@pytest.mark.parametrize("uses_indicators", [False, True])
-def test_tree_models_forecast_in_us_dollars(monthly, build, uses_indicators):
-    history = monthly.loc[:ORIGIN]
-    model = build(uses_indicators).fit(history)
+    model = boosted().fit(history)
     predicted = model.forecast(12)
     assert len(predicted) == 12
     assert predicted["mean"].notna().all()
@@ -177,7 +129,7 @@ def test_tree_models_forecast_in_us_dollars(monthly, build, uses_indicators):
     assert history[TARGET_YOY].notna().all()  # fitting and forecasting leave the history untouched
 
 
-@pytest.mark.parametrize("build", [sarima, forest, boosted])
+@pytest.mark.parametrize("build", [sarima, boosted])
 def test_evaluation_cannot_see_the_test_months(monthly, build):
     scrambled = monthly.copy()
     test_months = scrambled.loc[ORIGIN + 1 :].index
@@ -185,16 +137,6 @@ def test_evaluation_cannot_see_the_test_months(monthly, build):
     honest = evaluate.evaluate_at(build(), monthly, ORIGIN)
     blind = evaluate.evaluate_at(build(), scrambled, ORIGIN)
     assert np.allclose(honest["predicted"], blind["predicted"])
-
-
-def test_evaluation_with_held_indicators_ignores_later_indicator_values(monthly):
-    scrambled = monthly.copy()
-    later = scrambled.loc[ORIGIN + 1 :].index
-    scrambled.loc[later, [EXCHANGE_RATE, "php_per_usd_yoy_pct", "inflation_yoy_pct"]] = 999.0
-    for build in (sarima, forest):
-        honest = evaluate.evaluate_at(build(True), monthly, ORIGIN)
-        blind = evaluate.evaluate_at(build(True), scrambled, ORIGIN)
-        assert np.allclose(honest["predicted"], blind["predicted"])
 
 
 def test_forecast_table_is_plain_lists(monthly):
@@ -209,14 +151,14 @@ def test_forecast_table_is_plain_lists(monthly):
 
 @pytest.fixture(scope="module")
 def calibrated(monthly):
-    """A small forest with intervals measured on the months up to the test split."""
-    model = forest().fit(monthly.loc[:ORIGIN])
+    """A small XGBoost with intervals measured on the months up to the test split."""
+    model = boosted().fit(monthly.loc[:ORIGIN])
     model.interval_half_width = ml.interval_half_widths(model, model.history, horizon=12, origins=18)
     return model
 
 
 def test_a_tree_model_has_no_interval_until_it_is_measured(monthly):
-    model = forest().fit(monthly.loc[:ORIGIN])
+    model = boosted().fit(monthly.loc[:ORIGIN])
     assert not model.has_intervals
     assert model.forecast(12)["lower"].isna().all()
 
@@ -251,21 +193,11 @@ def test_refitting_discards_an_interval_measured_on_other_data(calibrated, month
 
 def test_interval_uses_only_the_history_it_is_given(monthly):
     history = monthly.loc[:ORIGIN]
-    widths = ml.interval_half_widths(forest(), history, horizon=6, origins=8)
+    widths = ml.interval_half_widths(boosted(), history, horizon=6, origins=8)
     scrambled = monthly.copy()
     scrambled.loc[ORIGIN + 1 :, [TARGET, TARGET_YOY]] = -999.0
-    again = ml.interval_half_widths(forest(), scrambled.loc[:ORIGIN], horizon=6, origins=8)
+    again = ml.interval_half_widths(boosted(), scrambled.loc[:ORIGIN], horizon=6, origins=8)
     assert widths == again
-
-
-def test_indicator_models_report_the_range_they_were_fitted_on(monthly):
-    history = monthly.loc[:ORIGIN]
-    for model in (forest(True), sarima(True)):
-        trained = model.fit(history).details()["trained_range"]
-        assert set(trained) == {"php_per_usd_yoy_pct", "inflation_yoy_pct"}
-        for low, high in trained.values():
-            assert low < high
-        assert trained["inflation_yoy_pct"][1] == pytest.approx(history["inflation_yoy_pct"].max())
 
 
 # ---- saved results ----
@@ -282,7 +214,7 @@ def test_saved_comparison_follows_the_selection_rule(saved):
     metrics, _ = saved
     rows = {row["key"]: row for row in metrics["models"]}
     candidates = [row for row in rows.values() if row["candidate"]]
-    assert len(candidates) == 8
+    assert {row["key"] for row in candidates} == {"arima", "sarima", "xgb"}
     assert not rows["seasonal_naive"]["candidate"]
 
     selection = metrics["selection"]
@@ -302,9 +234,6 @@ def test_saved_comparison_follows_the_selection_rule(saved):
         )
         # The last window is the testing period itself.
         assert row["rolling"][-1]["rmse"] == pytest.approx(row["rmse"])
-    for effect in metrics["indicator_effect"]:
-        assert effect["improves"] == (effect["rmse_with"] < effect["rmse_without"])
-        assert effect["improves_rolling"] == (effect["rolling_with"] < effect["rolling_without"])
 
 
 def test_saved_comparison_tests_every_model_against_the_main_one(saved):
@@ -344,4 +273,3 @@ def test_saved_forecasts_cover_every_model(saved, monthly):
     for table in forecasts["models"].values():
         assert len(table["mean"]) == config.FORECAST_HORIZON
         assert all(value is not None and value > 0 for value in table["mean"])
-    assert set(forecasts["trained_range"]) == {key for key in candidates if key.endswith("x")}

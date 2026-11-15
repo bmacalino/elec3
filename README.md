@@ -30,7 +30,7 @@ npm --prefix frontend run build
 
 Open http://127.0.0.1:5050. Once the frontend is built, the app runs without an internet connection.
 
-The first command takes about five minutes, most of it choosing the model settings for each test window. Run it again whenever a raw file changes. The fitted models it saves in `artifacts/models` are not kept in git, so run it once on each computer.
+The first command takes about a minute and a half, most of it choosing the model settings for each test window. Run it again whenever a raw file changes. The fitted models it saves in `artifacts/models` are not kept in git, so run it once on each computer.
 
 ## The pipeline
 
@@ -44,7 +44,7 @@ The first command takes about five minutes, most of it choosing the model settin
 | `train` | `monthly.csv` | `artifacts/metrics.json`, `artifacts/forecasts.json`, `artifacts/models/` |
 | `report` | all of the above | `paper/tables/*.csv`, `paper/figures/*.png`, `artifacts/manifest.json` |
 
-The settings are in `remittrend/config.py`: how the main model is chosen, the number of test windows, the indicator lag, and whether the study period is frozen. `docs/improvements.md` explains each one.
+The settings are in `remittrend/config.py`: how the main model is chosen, the number of test windows, and whether the study period is frozen. `docs/improvements.md` explains each one.
 
 ## Adding a new month
 
@@ -56,6 +56,7 @@ To keep a paper's results fixed while newer files exist, set `STUDY_END` in `rem
 
 - `paper/tables` and `paper/figures` hold the result tables (CSV) and figures (PNG, 300 dpi). They are rebuilt by the `report` stage from the same files the dashboard reads.
 - `notebooks/results.ipynb` shows them in order, by analytical question. Open it with `.venv\Scripts\python -m jupyter lab`.
+- `notebooks/midterm_demo.ipynb` is the midterm demonstration, limited to the methods in the course handouts. It runs the preprocessing and fits the baseline, ARIMA, SARIMA, exponential smoothing, Prophet, Random Forest and XGBoost live on one test year (about one minute). It reads only `data/raw` and `data/reference`, and chooses its own settings on a validation year, so its numbers differ slightly from the pipeline's.
 - `artifacts/manifest.json` records the study period, settings, raw files and software versions behind the current results.
 - `docs/improvements.md` explains the methods added after the first build and lists the edits the paper needs.
 

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi } from "@/lib/api"
-import { decimal, percent, signedPercent } from "@/lib/format"
+import { decimal, percent } from "@/lib/format"
 import type { Relationships } from "@/lib/types"
 
 type Indicator = Relationships["indicators"][number]
@@ -55,7 +55,7 @@ export function RelationshipsPage() {
   const state = useApi<Relationships>("/api/relationships")
 
   return (
-    <PageBody state={state} needs={["monthly", "analysis", "metrics"]}>
+    <PageBody state={state} needs={["monthly", "analysis"]}>
       {(data) => (
         <>
           <Alert className="max-w-3xl">
@@ -202,121 +202,9 @@ export function RelationshipsPage() {
             </Table>
           </TableCard>
 
-          <section aria-labelledby="models-heading" className="flex flex-col gap-4">
-            <div>
-              <h2 id="models-heading" className="text-base font-medium">
-                What the forecasting models say
-              </h2>
-              <p className="max-w-3xl text-sm text-muted-foreground">
-                The indicators enter the models with a lag of at least {data.indicator_lag} months.
-              </p>
-            </div>
-
-            <TableCard
-              title="Do the indicators improve the forecasts?"
-              description={`RMSE in US$ million of each model without and with the exchange rate and inflation, averaged over the ${data.rolling_windows} test windows. Lower is better. The last two columns show the most recent window alone.`}
-            >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Model</TableHead>
-                    <NumHead>Without indicators</NumHead>
-                    <NumHead>With indicators</NumHead>
-                    <NumHead>Change in error</NumHead>
-                    <TableHead>Result</TableHead>
-                    <NumHead>Latest window, without</NumHead>
-                    <NumHead>Latest window, with</NumHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.effect.map((row) => (
-                    <TableRow key={row.without}>
-                      <TableCell>
-                        {row.without} and {row.with}
-                      </TableCell>
-                      <Num>{decimal(row.rolling_without, 1)}</Num>
-                      <Num>{decimal(row.rolling_with, 1)}</Num>
-                      <Num>{signedPercent(row.rolling_change_pct)}</Num>
-                      <TableCell>
-                        <Verdict
-                          yes={row.improves_rolling}
-                          yesText="Lower error"
-                          noText="Higher error"
-                        />
-                      </TableCell>
-                      <Num>{decimal(row.rmse_without, 1)}</Num>
-                      <Num>{decimal(row.rmse_with, 1)}</Num>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableCard>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-              {data.importance.map((item) => (
-                <Card key={item.key}>
-                  <CardHeader>
-                    <CardTitle>Feature importance: {item.model}</CardTitle>
-                    <CardDescription>
-                      The exchange rate and inflation features carry{" "}
-                      {percent(item.indicator_share, 0)} of the importance.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-3">
-                    <Chart
-                      figure={item.figure}
-                      label={`Feature importance of ${item.model}`}
-                      height={360}
-                    />
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <li className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-sm bg-chart-1" aria-hidden />
-                        Past remittances and calendar month
-                      </li>
-                      <li className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-sm bg-chart-2" aria-hidden />
-                        Exchange rate and inflation
-                      </li>
-                    </ul>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <TableCard
-              title="Coefficients in ARIMAX and SARIMAX"
-              description="Estimated effect on monthly remittances, in US$ million, of a one-point rise in the indicator. A p-value below 0.05 means the effect is distinguishable from zero."
-            >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Model</TableHead>
-                    <TableHead>Indicator</TableHead>
-                    <NumHead>Coefficient</NumHead>
-                    <NumHead>P-value</NumHead>
-                    <TableHead>Significant</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.coefficients.map((row) => (
-                    <TableRow key={`${row.model}-${row.term}`}>
-                      <TableCell>{row.model}</TableCell>
-                      <TableCell>{row.term}</TableCell>
-                      <Num>{decimal(row.coefficient, 2)}</Num>
-                      <Num>{pValue(row.p_value)}</Num>
-                      <TableCell>
-                        <Verdict yes={row.significant} yesText="Yes" noText="No" />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableCard>
-          </section>
-
           <TableCard
             title="Stationarity tests"
-            description={`Two tests that ask opposite questions. ADF: a p-value below 0.05 means the series is stationary. KPSS: a p-value below 0.05 means it is not. The ADF test decides which form of each series is used; KPSS is a second opinion. The two indicators have a correlation of ${decimal(data.overlap.correlation, 2)} with each other (variance inflation factor ${decimal(data.overlap.variance_inflation_factor, 2)}), low enough to use both in one model.`}
+            description={`Two tests that ask opposite questions. ADF: a p-value below 0.05 means the series is stationary. KPSS: a p-value below 0.05 means it is not. The ADF test decides which form of each series is used; KPSS is a second opinion. The two indicators have a correlation of ${decimal(data.overlap.correlation, 2)} with each other (variance inflation factor ${decimal(data.overlap.variance_inflation_factor, 2)}).`}
           >
             <Table>
               <TableHeader>

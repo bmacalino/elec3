@@ -1,4 +1,4 @@
-"""Random Forest and XGBoost on lagged features.
+"""XGBoost on lagged features.
 
 Decision trees cannot predict beyond the range of values they were trained on,
 and remittances grow every year. The trees therefore predict the year-on-year
@@ -11,24 +11,14 @@ import math
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from xgboost import XGBRegressor
 
 from remittrend import config
-from remittrend.models.base import (
-    INDICATORS,
-    INTERVAL_LEVEL,
-    TARGET,
-    TARGET_YOY,
-    Forecaster,
-    hold_indicators,
-    with_future,
-)
+from remittrend.models.base import INTERVAL_LEVEL, TARGET, TARGET_YOY, Forecaster, future_months
 
 REMITTANCE_LAGS = (1, 2, 3, 6)
 MOVING_AVERAGES = (3, 6)
-INDICATOR_LAGS = (config.INDICATOR_LAG, 6)
 CV_SPLITS = 4
 # Prediction intervals: forecast months are grouped in bands of this many
 # months, and a backtest needs at least this much history to train on.
@@ -36,21 +26,12 @@ INTERVAL_BAND_MONTHS = 3
 MIN_BACKTEST_HISTORY = 36
 
 ESTIMATORS = {
-    "random_forest": lambda params: RandomForestRegressor(
-        random_state=config.RANDOM_SEED, n_jobs=1, **params
-    ),
     "xgboost": lambda params: XGBRegressor(
         random_state=config.RANDOM_SEED, n_jobs=1, objective="reg:squarederror", **params
     ),
 }
 
 PARAM_GRIDS = {
-    "random_forest": {
-        "n_estimators": [300],
-        "max_depth": [2, 3, 5, None],
-        "min_samples_leaf": [1, 3, 5],
-        "max_features": [0.5, 1.0],
-    },
     "xgboost": {
         "n_estimators": [100, 300],
         "learning_rate": [0.03, 0.1],
@@ -61,7 +42,7 @@ PARAM_GRIDS = {
 }
 
 
-def make_features(frame: pd.DataFrame, uses_indicators: bool) -> pd.DataFrame:
+def make_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Features for every month of the frame, built only from earlier months.
 
     Used for both training and forecasting, so the two cannot drift apart.
@@ -73,21 +54,17 @@ def make_features(frame: pd.DataFrame, uses_indicators: bool) -> pd.DataFrame:
     for window in MOVING_AVERAGES:
         features[f"remittance_yoy_mean{window}"] = change.shift(1).rolling(window).mean()
     features["month"] = frame.index.month
-    if uses_indicators:
-        for column in INDICATORS:
-            for lag in INDICATOR_LAGS:
-                features[f"{column}_lag{lag}"] = frame[column].shift(lag)
     return features
 
 
-def training_set(history: pd.DataFrame, uses_indicators: bool) -> tuple[pd.DataFrame, pd.Series]:
-    features = make_features(history, uses_indicators).dropna()
+def training_set(history: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    features = make_features(history).dropna()
     return features, history.loc[features.index, TARGET_YOY]
 
 
-def tune(history: pd.DataFrame, kind: str, uses_indicators: bool) -> dict:
+def tune(history: pd.DataFrame, kind: str) -> dict:
     """Hyperparameters by time-series cross-validation within the given (training) months."""
-    features, target = training_set(history, uses_indicators)
+    features, target = training_set(history)
     search = GridSearchCV(
         ESTIMATORS[kind]({}),
         PARAM_GRIDS[kind],
@@ -104,12 +81,11 @@ class TreeForecaster(Forecaster):
     # Trees give no interval of their own; it is taken from past forecast errors.
     interval_method = "backtest"
 
-    def __init__(self, key, name, kind, params, uses_indicators=False):
+    def __init__(self, key, name, kind, params):
         self.key = key
         self.name = name
         self.kind = kind
         self.params = dict(params)
-        self.uses_indicators = uses_indicators
         self.spec = ", ".join(f"{k}={v}" for k, v in sorted(self.params.items()))
         self.interval_half_width: list[float] | None = None
 
@@ -119,14 +95,13 @@ class TreeForecaster(Forecaster):
 
     def unfitted(self) -> "TreeForecaster":
         """A new model with the same settings and nothing learned."""
-        return TreeForecaster(self.key, self.name, self.kind, self.params, self.uses_indicators)
+        return TreeForecaster(self.key, self.name, self.kind, self.params)
 
     def fit(self, history):
         self.history = history
-        features, target = training_set(history, self.uses_indicators)
+        features, target = training_set(history)
         self.training_rows = len(features)
         self.feature_names = list(features.columns)
-        self.feature_range = features.agg(["min", "max"])
         self.estimator = ESTIMATORS[self.kind](self.params).fit(features, target)
         # An interval belongs to the history it was measured on.
         self.interval_half_width = None
@@ -137,13 +112,12 @@ class TreeForecaster(Forecaster):
         self.interval_half_width = interval_half_widths(self.unfitted(), self.history, horizon)
         return self
 
-    def forecast(self, horizon, future_indicators=None):
+    def forecast(self, horizon):
         """Month by month: each predicted month becomes an input for the next."""
-        if future_indicators is None:
-            future_indicators = hold_indicators(self.history, horizon)
-        frame = with_future(self.history, future_indicators.iloc[:horizon])
+        months = self.history.index.append(future_months(self.history, horizon))
+        frame = self.history.reindex(months)
         for month in frame.index[-horizon:]:
-            row = make_features(frame.loc[:month], self.uses_indicators).iloc[[-1]]
+            row = make_features(frame.loc[:month]).iloc[[-1]]
             change = float(self.estimator.predict(row[self.feature_names])[0])
             frame.loc[month, TARGET_YOY] = change
             frame.loc[month, TARGET] = frame.loc[month - 12, TARGET] * (1 + change / 100)
@@ -160,22 +134,10 @@ class TreeForecaster(Forecaster):
         importance = self.estimator.feature_importances_
         total = float(importance.sum()) or 1.0
         ranked = sorted(zip(self.feature_names, importance), key=lambda item: -item[1])
-        ranges = {}
-        if self.uses_indicators:
-            # The lowest and highest indicator values among the training features.
-            # Outside this range a tree gives the same answer as at its edge.
-            ranges = {"trained_range": {}}
-            for column in INDICATORS:
-                columns = [f"{column}_lag{lag}" for lag in INDICATOR_LAGS]
-                ranges["trained_range"][column] = [
-                    float(self.feature_range.loc["min", columns].min()),
-                    float(self.feature_range.loc["max", columns].max()),
-                ]
         return {
             "feature_importance": [
                 {"feature": name, "importance": float(value) / total} for name, value in ranked
             ],
-            **ranges,
         }
 
 

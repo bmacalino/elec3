@@ -24,3 +24,20 @@ Thumbs.db
 
 # Word lock files
 ~$*
+
+# Class documents, slides and drafts: kept locally, not part of the code
+/*.pptx
+/*.docx
+/*.pdf
+/OneDrive_*/
+
+# Older demo notebooks; the demo is midterm_demo_trimmed.ipynb
+/midterm_demo.ipynb
+/midterm_demo_code.ipynb
+/midterm_demo_simple.ipynb
+/results.ipynb
+/notebooks/midterm_demo.ipynb
+
+# Dropped models (Prophet, exponential smoothing)
+/remittrend/models/prophet_model.py
+/remittrend/models/smoothing.py

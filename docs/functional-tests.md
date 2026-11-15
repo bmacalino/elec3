@@ -65,9 +65,7 @@ Tester: ________________  Date: ____________  Browser: ________________
 | 6.3 | Lagged correlations | Look at the three bar charts | Bars for lags 0 to 12 for each indicator, with a sentence naming the strongest lag | `test_lagged_correlation_and_granger_find_a_known_lag` | | |
 | 6.4 | Granger results | Read the Granger table | P-values for 1 to 6 lags and a Yes/No verdict for each indicator | `test_relationship_analysis_of_real_data` | | |
 | 6.5 | Robustness checks | Read "Do the results hold under other choices?" | Each indicator is tested on the whole period and from January 2022; two are also tested without differencing; every row says No | `test_relationship_checks_reuse_the_same_tests`, `test_relationships_page_reports_the_robustness_checks` | | |
-| 6.6 | Feature importance | Look at the two importance charts | Bars for the Random Forest and XGBoost models with indicators, with a colour legend | `test_tree_models_forecast_in_us_dollars` | | |
-| 6.7 | With and without indicators | Read "Do the indicators improve the forecasts?" | Four pairs with the average RMSE without and with indicators; every pair says "Higher error" | `test_saved_comparison_follows_the_selection_rule` | | |
-| 6.8 | Stationarity tests | Read the last table | ADF and KPSS p-values for each series as it is and as a month-to-month change, and what the two say together | `test_kpss_agrees_with_adf_on_clear_cases` | | |
+| 6.6 | Stationarity tests | Read the last table | ADF and KPSS p-values for each series as it is and as a month-to-month change, and what the two say together | `test_kpss_agrees_with_adf_on_clear_cases` | | |
 
 ## 7. Forecasting
 
@@ -76,22 +74,17 @@ Tester: ________________  Date: ____________  Browser: ________________
 | 7.1 | Default forecast | Open Forecast | Main model selected, 12 months, July 2026 to June 2027, a shaded 95% interval | `test_forecast_defaults_to_the_main_model_and_twelve_months` | | |
 | 7.2 | Choose a model | Select SARIMA | Chart and table change to SARIMA; its interval is wider than the main model's | `test_every_model_forecasts_with_an_interval` | | |
 | 7.3 | Choose the horizon | Select 6 months | Table has 6 rows | same | | |
-| 7.4 | Every model forecasts | Select each of the eight models in turn | A forecast with a 95% interval is shown for each | `test_saved_forecasts_cover_every_model` | | |
-| 7.5 | Assumed values change the forecast | Select SARIMAX, enter 70 and 10, click Apply assumptions | An "Effect of the assumptions" column appears; the first 3 months show 0.0, later months do not | `test_assumptions_change_only_models_that_use_the_indicators` | | |
-| 7.6 | Assumed values do not affect a model without indicators | Keep 70 and 10, select SARIMA | A notice says the values do not affect this model; the effect column is all 0.0 | same | | |
-| 7.7 | Values outside the fitted range are flagged | Select XGBoost with indicators, enter 75 and 12, apply | A notice says the values are outside what the model was fitted on, and gives the range | `test_forecast_reports_values_outside_the_fitted_range` | | |
-| 7.8 | Invalid input is refused | Enter `abc` as the exchange rate and apply | A message says the exchange rate must be a number; the previous forecast stays on screen | `test_bad_forecast_requests_are_rejected` | | |
-| 7.9 | Clear | Click Clear | Inputs empty; forecast returns to the default | | | |
-| 7.10 | Download | Select SARIMAX and 6 months, click Download CSV | A file named `remittrend_forecast_sarimax_2026-07_to_2026-12.csv` with 6 rows | `test_forecast_csv_download_matches_the_page` | | |
+| 7.4 | Every model forecasts | Select each of the three models (XGBoost, SARIMA, ARIMA) in turn | A forecast with a 95% interval is shown for each | `test_saved_forecasts_cover_every_model` | | |
+| 7.5 | Download | Select SARIMA and 6 months, click Download CSV | A file named `remittrend_forecast_sarima_2026-07_to_2026-12.csv` with 6 rows | `test_forecast_csv_download_matches_the_page` | | |
 
 ## 8. Model comparison
 
 | No. | Test case | Steps | Expected result | Automated check | Actual result | Pass |
 |---|---|---|---|---|---|---|
-| 8.1 | Metrics for every model | Open Model comparison | Average RMSE, MAE, RMSE and MAPE for eight models and the "Same month last year" reference | `test_models_page_ranks_by_the_selection_rule` | | |
+| 8.1 | Metrics for every model | Open Model comparison | Average RMSE, MAE, RMSE and MAPE for three models (XGBoost, SARIMA, ARIMA) and the "Same month last year" reference | `test_models_page_ranks_by_the_selection_rule` | | |
 | 8.2 | Best model is identified | Read the first table | The first row has the lowest average RMSE and the "Main model" badge | `test_saved_comparison_follows_the_selection_rule` | | |
 | 8.3 | Significance | Read the "Against the main model" column | Every other model has a p-value and says "Cannot be told apart" or "Less accurate" | `test_saved_comparison_tests_every_model_against_the_main_one` | | |
-| 8.4 | Interval coverage | Read the "Test months inside the 95% interval" column | A count out of 12 for each of the eight models; the main model's is 12 of 12 | `test_saved_comparison_has_an_interval_for_every_candidate` | | |
+| 8.4 | Interval coverage | Read the "Test months inside the 95% interval" column | A count out of 12 for each of the three models; the main model's is 12 of 12 | `test_saved_comparison_has_an_interval_for_every_candidate` | | |
 | 8.5 | Each test window | Read "Error in each test window" | Five columns, June 2023 to June 2025, and an average | `test_rolling_origins_for_the_proposal_files` | | |
 | 8.6 | Actual against predicted | Select another model in the Model list | Chart title and predictions table change to that model | same as 8.1 | | |
 | 8.7 | Models cannot see the test months | Run the tests | `test_evaluation_cannot_see_the_test_months` passes | same | | |

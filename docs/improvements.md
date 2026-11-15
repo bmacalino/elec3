@@ -8,6 +8,7 @@ All figures are for the dataset that ends in June 2026. To reproduce them, run `
 
 | Area | Before | Now | Effect on the results |
 |---|---|---|---|
+| Models | ARIMA, SARIMA, Random Forest and XGBoost, each with and without the indicators | ARIMA, SARIMA, XGBoost; none use the indicators | Main model stays XGBoost; the assumed-value inputs are gone (see 1.6 and 1.7) |
 | Main model | Lowest RMSE on one 12-month test | Lowest RMSE averaged over five test windows | Main model is XGBoost, not Random Forest |
 | Significance | Not tested | Diebold–Mariano test against the main model | Random Forest cannot be told apart from XGBoost; SARIMA can |
 | Model settings in the rolling check | Chosen once, reused | Chosen again for each window | The rolling results no longer use hindsight |
@@ -15,7 +16,7 @@ All figures are for the dataset that ends in June 2026. To reproduce them, run `
 | Stationarity | ADF | ADF and KPSS | The tests disagree on two indicators, which led to a new check |
 | Relationship finding | One test run | Three: whole period, from 2022, indicators not differenced | Same conclusion every time: no predictive link |
 | Study period | Fixed at June 2026 | Ends at the latest month in all three series | New months are picked up without editing code |
-| Paper outputs | None | 13 tables and 8 figures in `paper/`, and a notebook | |
+| Paper outputs | None | 12 tables and 8 figures in `paper/`, and a notebook | |
 | Reproducibility | None | `artifacts/manifest.json` | |
 | Dashboard | | Dark mode, shareable links, more downloads, smaller chart library | |
 
@@ -34,12 +35,10 @@ All figures are for the dataset that ends in June 2026. To reproduce them, run `
 | XGBoost | 16.9 | 23.0 |
 | Random Forest | 18.6 | 23.0 |
 | SARIMA | 25.6 | 29.6 |
-| XGBoost with indicators | 30.1 | 54.3 |
-| Random Forest with indicators | 38.3 | 96.6 |
-| SARIMAX | 43.0 | 29.3 |
+| Exponential smoothing | 51.2 | 46.1 |
+| Prophet | 66.6 | 66.1 |
 | Same month last year (reference) | 88.1 | 89.9 |
 | ARIMA | 202.6 | 215.4 |
-| ARIMAX | 216.9 | 212.2 |
 
 US$ million. XGBoost is now the main model.
 
@@ -53,23 +52,20 @@ The Diebold–Mariano test asks whether two models' forecast errors differ by mo
 |---|---|---|
 | Random Forest | 0.117 | Cannot be told apart |
 | SARIMA | 0.005 | Less accurate |
-| XGBoost with indicators | 0.044 | Less accurate |
-| Random Forest with indicators | 0.138 | Cannot be told apart |
-| SARIMAX | 0.039 | Less accurate |
-| ARIMA, ARIMAX, same month last year | below 0.001 | Less accurate |
+| Exponential smoothing, Prophet, ARIMA, same month last year | below 0.001 | Less accurate |
 
 Two things to say when reporting this:
 
-- "Cannot be told apart" is not "equally good". Random Forest with indicators has more than twice the average error of XGBoost. Its error is moderate in four windows and very large in one, and with that much variation the test cannot rule out chance.
+- "Cannot be told apart" is not "equally good". It means the test cannot rule out chance as the reason for the difference.
 - The test is an approximation here. The windows overlap and each contains forecasts from 1 to 12 months ahead, so the errors are correlated. The code allows for this with Newey–West weights over 11 lags and the small-sample correction of Harvey, Leybourne and Newbold. Treat the p-values as supporting evidence, not as the deciding rule.
 
 ### 1.3 Settings are chosen again for every window
 
 Before, the ARIMA orders and the tree hyperparameters were chosen once on January 2019 to June 2025 and reused in the earlier windows. A window that starts in June 2023 was therefore scored with settings chosen using data up to 2025.
 
-Now each window's settings are chosen only from the months before it. The ARIMA and SARIMA orders came out the same in all five windows (ARIMA(3,1,3) with drift; SARIMA(1,0,1)(1,1,0)[12] with drift). The tree settings varied, for example the depth of the Random Forest. `paper/tables/08_rolling_windows.csv` lists the settings used in each window.
+Now each window's settings are chosen only from the months before it. The ARIMA and SARIMA orders came out the same in all five windows (ARIMA(3,1,3) with drift; SARIMA(1,0,1)(1,1,0)[12] with drift). Exponential smoothing moved between ETS(A,A,M) and ETS(A,A,A), Prophet's trend flexibility changed in one window, and the tree settings varied, for example the depth of the Random Forest. `paper/tables/08_rolling_windows.csv` lists the settings used in each window.
 
-This takes five times as many searches, so the searches now run on all processor cores. The whole pipeline takes about five minutes on a 12-core laptop.
+This takes five times as many searches, so the searches now run on all processor cores. The whole pipeline takes about six and a half minutes on this computer, most of the added time being Prophet.
 
 ### 1.4 Every model has a prediction interval
 
@@ -86,19 +82,19 @@ Only months before the forecast start are used, so the interval for the test win
 | XGBoost | 12 of 12 | about ±2.4% |
 | Random Forest | 12 of 12 | ±1.7% to ±2.4% |
 | SARIMA | 12 of 12 | ±5.4% to ±7.2% |
-| XGBoost with indicators | 11 of 12 | about ±2.0% to ±2.3% |
-| Random Forest with indicators | 4 of 12 | ±1.7% to ±2.9% |
+| Exponential smoothing | 12 of 12 | ±4.7% to ±6.1% |
+| Prophet | 11 of 12 | ±3.5% to ±4.5% |
 
 **The main forecast.** XGBoost forecasts US$37.14 billion for July 2026 to June 2027, 3.1% above the previous twelve months. For July 2026 it gives US$3,260.7 million, with a 95% interval of US$3,221.9 to 3,299.4 million.
 
 **Two limits.**
 
 - The tree models' intervals reflect how accurate the models were in the last three years, which were calm. A shock like 2020 would fall outside them. SARIMA's interval is wider because it is estimated from the whole period, including 2020.
-- An interval can be badly wrong when the model is. Random Forest with indicators missed 8 of 12 test months.
+- An interval can miss. Prophet and ARIMA each left 1 of 12 test months outside theirs.
 
 ### 1.5 Why Random Forest forecasts much lower growth
 
-Random Forest forecasts +0.5% for the next twelve months. XGBoost, SARIMA and SARIMAX forecast +2.5% to +3.1%. The cause was traced:
+Random Forest forecasts +0.5% for the next twelve months. XGBoost, SARIMA, exponential smoothing and Prophet forecast +2.2% to +3.1%. The cause was traced:
 
 1. Growth has slowed. The year-on-year change fell from 3.5% in January 2026 to 1.7% in June 2026.
 2. The only earlier time growth was that low was the 2020 pandemic. When the forest looks for past months resembling the present, about a quarter of the weight falls on 2020, when low growth was followed by a collapse.
@@ -107,6 +103,35 @@ Random Forest forecasts +0.5% for the next twelve months. XGBoost, SARIMA and SA
 XGBoost is set up to move more cautiously away from the average, so it stays near 3%.
 
 Nothing was changed to "fix" this. It is how the model reads the data, and adjusting a model because its forecast looks wrong would be choosing the answer. The Forecast page shows every model's total side by side so a reader can see the disagreement.
+
+### 1.6 The model list changed
+
+**The change.** ARIMAX, SARIMAX and the Random Forest and XGBoost models with indicators were removed. Exponential smoothing (statsmodels ETS, form chosen by AICc) and Prophet (settings chosen on the training months) were added. "Same month last year" stays as the reference.
+
+**What went with them.** The dashboard's assumed exchange rate and inflation inputs, the "Do the indicators improve the forecasts?" table, the feature importance charts and coefficients on Relationships, the hindsight table on Model comparison, `INDICATOR_LAG`, and the indicator effect table in `paper/`. The tables after it were renumbered. The assumed values affected only the indicator models, so they had nothing left to act on.
+
+**The earlier evidence.** Before they were removed, the indicators made the average error worse for every pair of models, for example SARIMA 25.6 and SARIMAX 43.0. That comparison can only be rerun from the first commit.
+
+**Result.** XGBoost is still the main model. Exponential smoothing and Prophet beat the reference but are less accurate than SARIMA.
+
+### 1.7 Three models are kept
+
+**The change.** The group chose to keep XGBoost, SARIMA and ARIMA, with "Same month last year" as the reference. Random Forest, exponential smoothing and Prophet were removed from the pipeline, the dashboard and the demo notebook. The tables in 1.1 to 1.5 still show them, because they record the comparison as it was run before this change.
+
+**Why these three.** XGBoost had the lowest error. SARIMA is the best statistical model. ARIMA shows what happens without a seasonal part. Of the removed models, Random Forest could not be told apart from XGBoost (Diebold–Mariano p = 0.117), and exponential smoothing and Prophet were less accurate than SARIMA.
+
+**Result.** The numbers for the models that stayed did not change:
+
+| Model | Average RMSE, five windows | RMSE, latest window | P-value against XGBoost |
+|---|---|---|---|
+| XGBoost (main) | 16.9 | 23.0 | |
+| SARIMA | 25.6 | 29.6 | 0.005 |
+| Same month last year (reference) | 88.1 | 89.9 | below 0.001 |
+| ARIMA | 202.6 | 215.4 | below 0.001 |
+
+The pipeline now takes about a minute and a half instead of six and a half, since Prophet took most of the time. The Prophet and exponential smoothing code is still in `remittrend/models/` but nothing uses it.
+
+**Tested, not adopted: other XGBoost settings and features.** `scripts/xgb_experiments.py` scores variants on the same five windows (results in `paper/tables/xgb_experiments.csv`). A wider settings search raised the average RMSE to 20.2. Adding the exchange rate, inflation, the real exchange rate or the land-based and country shares raised it to between 22 and 37. Adding a 12-month lag, volatility and month sin/cos lowered it to 14.9, but not by more than chance (p = 0.12), so the features shown at the midterm were kept.
 
 ## 2. Relationship with the exchange rate and inflation
 
@@ -136,7 +161,7 @@ The first run found that neither indicator helps predict remittances. Two things
 | From January 2022 | 0.075 | No |
 | Whole period, the two disputed indicators not differenced | 0.425 | No |
 
-The conclusion is the same all three times. This agrees with the forecasting results: adding the indicators made the average error worse for every pair of models (for example SARIMA 25.6, SARIMAX 43.0).
+The conclusion is the same all three times. The models no longer use the indicators (see 1.6).
 
 One caution on wording: the finding is "no evidence of a predictive link in this period", not "there is no link".
 
@@ -164,11 +189,10 @@ The `report` stage writes these to `paper/`. They are built from the same files 
 | 06 Granger tests | 06 model errors |
 | 07 model comparison | 07 actual against predicted |
 | 08 rolling windows | 08 forecast |
-| 09 indicator effect | |
-| 10 test predictions | |
-| 11 forecast | |
-| 12 sources by year | |
-| 13 top countries | |
+| 09 test predictions | |
+| 10 forecast | |
+| 11 sources by year | |
+| 12 top countries | |
 
 To change how a figure looks, edit `remittrend/report.py` and run `.venv\Scripts\python -m remittrend.pipeline report`.
 
@@ -176,9 +200,11 @@ To change how a figure looks, edit `remittrend/report.py` and run `.venv\Scripts
 
 `notebooks/results.ipynb` shows the same tables and figures in order, grouped by analytical question. It was executed from start to finish without errors. Open it with `.venv\Scripts\python -m jupyter lab`.
 
+`notebooks/midterm_demo.ipynb` is separate. It is limited to the methods in the course handouts and chooses its own settings on one validation year, so its figures differ from these. Its XGBoost forecasts +1.2% for the next twelve months, against +3.1% for the pipeline's XGBoost, which has different settings. Be ready to explain this if both are shown.
+
 ### 3.4 Downloads in the dashboard
 
-The Model comparison and Forecast pages now have a Download CSV button, alongside the one on Historical data. The forecast download respects the selected model, number of months and assumed values.
+The Model comparison and Forecast pages now have a Download CSV button, alongside the one on Historical data. The forecast download respects the selected model and number of months.
 
 ## 4. New months are picked up automatically
 
@@ -191,8 +217,7 @@ Tests that check figures quoted in the proposal are now skipped, with a message,
 ## 5. Dashboard
 
 - **Dark mode.** A button at the top right switches theme. The first visit follows the computer's setting; the choice is remembered. Charts redraw in the new colours.
-- **Shareable links.** The date range, year, model, number of months and assumed values are kept in the address bar. A view survives a reload and can be sent as a link, for example `/forecast?model=sarimax&exchange_rate=65`.
-- **Range of the assumptions.** When the assumed exchange rate or inflation is outside what a model was fitted on, the Forecast page says so and gives the range (inflation 0.5% to 8.7%; peso–dollar rate −6.9% to +15.9% from a year earlier).
+- **Shareable links.** The date range, year, model and number of months are kept in the address bar. A view survives a reload and can be sent as a link, for example `/forecast?model=prophet&horizon=6`.
 - **Forecast range on Overview.** The next-month card shows the 95% interval.
 - **Smaller chart library.** A build of Plotly with only the chart types used: 1.45 MB, down from 4.64 MB.
 - **Browser-tab icon.** Replaces the default one from the project template.
@@ -211,7 +236,8 @@ Tests that check figures quoted in the proposal are now skipped, with a message,
 5. **Stationarity (Relationship Analysis).** Add the KPSS test and the two robustness checks.
 6. **Limitations.** Add: tree models reason from similar past months, so after an unusual period such as 2020 their forecasts can lean on it; the tree models' intervals reflect recent accuracy only.
 7. **Tools.** Add matplotlib (figures for the paper) and joblib.
-8. **Still outstanding from the first round.** Bootstrap is replaced by React, Tailwind CSS and shadcn/ui; pmdarima is not used; the tree models predict the year-on-year change; the indicators enter with a three-month lag; a "same month last year" reference row is added.
+8. **Still outstanding from the first round.** Bootstrap is replaced by React, Tailwind CSS and shadcn/ui; pmdarima is not used; the tree models predict the year-on-year change; a "same month last year" reference row is added.
+9. **Models and features (Objectives; Analytics Techniques; System Features; Tools).** The proposal names ARIMAX and SARIMAX, the tree models with indicators, and assumed exchange rate and inflation inputs. None of these exist now. The models are ARIMA, SARIMA and XGBoost, with "same month last year" as the reference (see 1.7). State that question 2 is answered by the relationship tests alone.
 
 References you will probably need. Check each against the source before citing.
 
@@ -231,14 +257,13 @@ All in `remittrend/config.py`. Run the pipeline after changing one.
 | `ROLLING_WINDOWS`, `ROLLING_STEP` | 5, 6 | Number of test windows and months between them |
 | `INTERVAL_BACKTEST_ORIGINS` | 36 | Past forecasts used to measure the tree models' intervals |
 | `RELATIONSHIP_RECENT_START` | `"2022-01"` | Start of the post-pandemic check |
-| `INDICATOR_LAG` | 3 | Months by which the indicators lag in the models |
 
 ## How this was checked
 
-- 141 automated tests pass. New ones cover the significance test, the intervals (including that they use only earlier months), the selection rule, both robustness checks, the automatic study period, the exports and the manifest.
+- 126 automated tests pass (133 before 1.7 removed the tests of the dropped models). New ones cover the significance test, the intervals (including that they use only earlier months), the selection rule, both robustness checks, the automatic study period, the exports and the manifest.
 - Every generated file was deleted and rebuilt from the raw files in one run.
 - All eight pages were opened in a browser at desktop and phone width in light mode. There were no errors and no page scrolled sideways. Pages were also opened through links carrying filters, to confirm those are applied.
 - The dark theme was looked at on three pages: Overview, Seasonality and Model comparison.
 - The notebook was executed from start to finish.
 
-Not done: the automated tests cover the API behind the pages, not the pages themselves, and the dark theme was not looked at on the other five pages.
+Not done: the automated tests cover the API behind the pages, not the pages themselves, and the dark theme was not looked at on the other five pages. The browser checks above predate the model change in 1.6: since then the Forecast, Relationships and Model comparison pages have been type-checked, built and tested through the API, but not opened in a browser.

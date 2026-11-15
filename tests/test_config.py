@@ -17,5 +17,4 @@ def test_ofw_pattern_does_not_match_ofwp(tmp_path):
 def test_settings_are_consistent():
     assert config.MODEL_SELECTION in {"rolling", "test"}
     assert config.TEST_MONTHS == config.FORECAST_HORIZON
-    assert 1 <= config.INDICATOR_LAG < config.FORECAST_HORIZON
     assert config.RELATIONSHIP_RECENT_START > config.STUDY_START

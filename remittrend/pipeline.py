@@ -94,7 +94,7 @@ def run_train() -> bool:
     """Choose, compare and refit the models -> metrics.json, forecasts.json, models/."""
     monthly = dataset.read_monthly()
 
-    print("Comparing the models (about five minutes: settings are chosen again for every test window)...")
+    print("Comparing the models (about a minute and a half: settings are chosen again for every test window)...")
     comparison, models = forecast.compare(monthly, progress=print)
     artifacts.write_json(OUTPUTS["metrics"], comparison)
 

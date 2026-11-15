@@ -1,4 +1,4 @@
-"""ARIMA and SARIMA, with and without the exchange rate and inflation (ARIMAX, SARIMAX)."""
+"""ARIMA and SARIMA."""
 
 import itertools
 import warnings
@@ -9,14 +9,7 @@ from statsmodels.tsa.statespace.sarimax import SARIMAX
 from statsmodels.tsa.stattools import adfuller
 
 from remittrend import config
-from remittrend.models.base import (
-    INDICATORS,
-    INTERVAL_LEVEL,
-    TARGET,
-    Forecaster,
-    hold_indicators,
-    with_future,
-)
+from remittrend.models.base import INTERVAL_LEVEL, TARGET, Forecaster
 
 MAX_P_Q = {False: 3, True: 2}  # non-seasonal orders tried: fewer when seasonal terms are added
 MAX_SEASONAL_P_Q = 1
@@ -27,17 +20,17 @@ def _is_stationary(series: pd.Series) -> bool:
     return p_value < 0.05
 
 
-def _fit(endog, exog, order, seasonal_order, trend):
+def _fit(endog, order, seasonal_order, trend):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        model = SARIMAX(endog, exog=exog, order=order, seasonal_order=seasonal_order, trend=trend)
+        model = SARIMAX(endog, order=order, seasonal_order=seasonal_order, trend=trend)
         return model.fit(disp=False, maxiter=200)
 
 
 def _aicc(endog, order, seasonal_order, trend) -> float | None:
     """AICc of one candidate, or None if it cannot be fitted or does not converge."""
     try:
-        result = _fit(endog, None, order, seasonal_order, trend)
+        result = _fit(endog, order, seasonal_order, trend)
     except Exception:
         return None
     if not result.mle_retvals.get("converged", True) or not pd.notna(result.aicc):
@@ -93,41 +86,22 @@ class ArimaForecaster(Forecaster):
     # The interval follows from the model's own estimate of its error variance.
     interval_method = "model"
 
-    def __init__(self, key, name, order, seasonal_order, trend, uses_indicators=False):
+    def __init__(self, key, name, order, seasonal_order, trend):
         self.key = key
         self.name = name
         self.order = tuple(order)
         self.seasonal_order = tuple(seasonal_order)
         self.trend = trend
-        self.uses_indicators = uses_indicators
         self.spec = describe_order(self.order, self.seasonal_order, trend)
-        if uses_indicators:
-            self.spec += f", indicators lagged {config.INDICATOR_LAG} months"
-
-    def _exog(self, frame: pd.DataFrame) -> pd.DataFrame:
-        lag = config.INDICATOR_LAG
-        return frame[list(INDICATORS)].shift(lag).add_suffix(f"_lag{lag}")
 
     def fit(self, history):
         self.history = history
-        endog = history[TARGET]
-        exog = None
-        if self.uses_indicators:
-            # The first months have no lagged indicator values and are left out.
-            exog = self._exog(history).dropna()
-            endog = endog.loc[exog.index]
-        self.training_rows = len(endog)
-        self.result = _fit(endog, exog, self.order, self.seasonal_order, self.trend)
+        self.training_rows = len(history)
+        self.result = _fit(history[TARGET], self.order, self.seasonal_order, self.trend)
         return self
 
-    def forecast(self, horizon, future_indicators=None):
-        exog = None
-        if self.uses_indicators:
-            if future_indicators is None:
-                future_indicators = hold_indicators(self.history, horizon)
-            combined = with_future(self.history, future_indicators.iloc[:horizon])
-            exog = self._exog(combined).iloc[-horizon:]
-        frame = self.result.get_forecast(steps=horizon, exog=exog).summary_frame(
+    def forecast(self, horizon):
+        frame = self.result.get_forecast(steps=horizon).summary_frame(
             alpha=1 - INTERVAL_LEVEL
         )
         return pd.DataFrame(
@@ -138,23 +112,3 @@ class ArimaForecaster(Forecaster):
             },
             index=pd.period_range(self.history.index[-1] + 1, periods=horizon, freq="M"),
         )
-
-    def details(self):
-        if not self.uses_indicators:
-            return {}
-        names = [f"{column}_lag{config.INDICATOR_LAG}" for column in INDICATORS]
-        used = self._exog(self.history).dropna()
-        return {
-            "trained_range": {
-                column: [float(used[name].min()), float(used[name].max())]
-                for column, name in zip(INDICATORS, names)
-            },
-            "coefficients": [
-                {
-                    "term": name,
-                    "coefficient": float(self.result.params[name]),
-                    "p_value": float(self.result.pvalues[name]),
-                }
-                for name in names
-            ]
-        }

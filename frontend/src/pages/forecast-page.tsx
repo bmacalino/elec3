@@ -1,15 +1,12 @@
-import * as React from "react"
-import { Download, Info } from "lucide-react"
+import { Download } from "lucide-react"
 
 import { ChartCard } from "@/components/chart-card"
 import { Num, NumHead, TableCard } from "@/components/data-table"
 import { StatCard } from "@/components/kpi-card"
 import { PageBody } from "@/components/page-body"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -20,53 +17,11 @@ import {
 } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi, withQuery } from "@/lib/api"
-import { decimal, monthLabel, percent, peso, signedDecimal, signedPercent, usd } from "@/lib/format"
+import { decimal, monthLabel, signedPercent, usd } from "@/lib/format"
 import { useQueryParams } from "@/lib/query"
 import type { Forecast } from "@/lib/types"
 
-const FILTERS = ["model", "horizon", "exchange_rate", "inflation"] as const
-
-function trainedRange(data: Forecast): string {
-  const range = data.assumptions.range
-  if (!range) return ""
-  const [lowChange, highChange] = range.exchange_rate_change.trained
-  const [lowPrice, highPrice] = range.inflation.trained
-  return `It was fitted on inflation between ${percent(lowPrice)} and ${percent(highPrice)}, and on a peso–dollar rate between ${signedPercent(lowChange)} and ${signedPercent(highChange)} from a year earlier.`
-}
-
-function assumptionNote(data: Forecast): { title: string; text: string } | null {
-  const { assumptions, model } = data
-  if (!model.uses_indicators) {
-    if (!assumptions.custom) return null
-    return {
-      title: "The assumed values do not affect this model",
-      text: `${model.name} forecasts from past remittances only. Choose a model with indicators (ARIMAX, SARIMAX, or Random Forest or XGBoost with indicators) to see the effect.`,
-    }
-  }
-  const range = assumptions.range
-  const outside = range && (range.exchange_rate_change.outside || range.inflation.outside)
-  const isTree = model.family === "machine learning"
-  if (assumptions.custom && outside) {
-    return {
-      title: "The assumed values are outside what this model was fitted on",
-      text: `${trainedRange(data)} ${
-        isTree
-          ? `${model.name} is built from decision trees, which give the same forecast beyond that range as at its edge.`
-          : `Beyond that range ${model.name} extends the same straight-line relationship, which the data cannot confirm.`
-      }`,
-    }
-  }
-  if (assumptions.custom && !assumptions.changed_forecast) {
-    return {
-      title: "The assumed values did not change this forecast",
-      text: `${model.name} is built from decision trees, which change their forecast only when an input crosses one of the values they split on. ${trainedRange(data)}`,
-    }
-  }
-  return {
-    title: `The first ${assumptions.indicator_lag} months do not depend on the assumptions`,
-    text: `${model.name} uses the exchange rate and inflation from at least ${assumptions.indicator_lag} months earlier, so the first ${assumptions.indicator_lag} months rely on values already observed. Later months use the assumed values, held constant. ${trainedRange(data)}`,
-  }
-}
+const FILTERS = ["model", "horizon"] as const
 
 function intervalNote(data: Forecast): string {
   if (!data.model.has_intervals) {
@@ -80,15 +35,11 @@ function intervalNote(data: Forecast): string {
 
 export function ForecastPage() {
   const [query, setQuery] = useQueryParams(FILTERS)
-  // The two inputs are applied together, on submit, not on every keystroke.
-  const [rate, setRate] = React.useState(query.exchange_rate ?? "")
-  const [inflation, setInflation] = React.useState(query.inflation ?? "")
   const state = useApi<Forecast>(withQuery("/api/forecast", query))
 
   return (
     <PageBody state={state} needs={["monthly", "metrics", "forecasts"]}>
       {(data) => {
-        const note = assumptionNote(data)
         const hasIntervals = data.model.has_intervals
         return (
           <>
@@ -96,19 +47,11 @@ export function ForecastPage() {
               <CardHeader>
                 <CardTitle>Forecast settings</CardTitle>
                 <CardDescription>
-                  Data to {data.last_observed}. Leave the two assumptions empty to keep the last
-                  observed values: {peso(data.assumptions.exchange_rate.default)} per US dollar and{" "}
-                  {percent(data.assumptions.inflation.default)} inflation.
+                  Data to {data.last_observed}. Every model forecasts from past remittances alone.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form
-                  className="flex flex-wrap items-end gap-4"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    setQuery({ exchange_rate: rate.trim(), inflation: inflation.trim() })
-                  }}
-                >
+                <div className="flex flex-wrap items-end gap-4">
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="model">Model</Label>
                     <Select value={data.model.key} onValueChange={(model) => setQuery({ model })}>
@@ -143,53 +86,9 @@ export function ForecastPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="rate">Assumed pesos per US$1</Label>
-                    <Input
-                      id="rate"
-                      className="w-44"
-                      inputMode="decimal"
-                      placeholder={decimal(data.assumptions.exchange_rate.default, 2)}
-                      value={rate}
-                      onChange={(event) => setRate(event.target.value)}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="inflation">Assumed inflation rate (%)</Label>
-                    <Input
-                      id="inflation"
-                      className="w-44"
-                      inputMode="decimal"
-                      placeholder={decimal(data.assumptions.inflation.default, 1)}
-                      value={inflation}
-                      onChange={(event) => setInflation(event.target.value)}
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <Button type="submit">Apply assumptions</Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setRate("")
-                        setInflation("")
-                        setQuery({ exchange_rate: null, inflation: null })
-                      }}
-                    >
-                      Clear
-                    </Button>
-                  </div>
-                </form>
+                </div>
               </CardContent>
             </Card>
-
-            {note && (
-              <Alert className="max-w-3xl">
-                <Info />
-                <AlertTitle>{note.title}</AlertTitle>
-                <AlertDescription>{note.text}</AlertDescription>
-              </Alert>
-            )}
 
             <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
               <StatCard
@@ -205,11 +104,7 @@ export function ForecastPage() {
               <StatCard
                 title={`First month, ${monthLabel(data.rows[0].month)}`}
                 value={usd(data.rows[0].forecast)}
-                caption={
-                  data.assumptions.custom
-                    ? `Assuming ${peso(data.assumptions.exchange_rate.used)} per US dollar and ${percent(data.assumptions.inflation.used)} inflation`
-                    : "Exchange rate and inflation held at their last observed values"
-                }
+                caption={data.model.name}
               />
             </section>
 
@@ -235,7 +130,6 @@ export function ForecastPage() {
                     {hasIntervals && <NumHead>95% interval</NumHead>}
                     <NumHead>Same month a year earlier</NumHead>
                     <NumHead>Change</NumHead>
-                    {data.assumptions.custom && <NumHead>Effect of the assumptions</NumHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -252,7 +146,6 @@ export function ForecastPage() {
                       )}
                       <Num>{row.last_year === null ? "" : decimal(row.last_year, 1)}</Num>
                       <Num>{row.change_pct === null ? "" : signedPercent(row.change_pct)}</Num>
-                      {data.assumptions.custom && <Num>{signedDecimal(row.difference)}</Num>}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -261,7 +154,7 @@ export function ForecastPage() {
 
             <TableCard
               title={`How the models compare for ${data.period}`}
-              description={`Forecast total of every model for the same months, with the exchange rate and inflation held at their last observed values. Models are listed from the lowest to the highest error ${
+              description={`Forecast total of every model for the same months. Models are listed from the lowest to the highest error ${
                 data.comparison_error === "rolling"
                   ? "averaged over the test windows"
                   : "on the test months"
