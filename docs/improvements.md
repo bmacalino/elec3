@@ -129,7 +129,7 @@ Nothing was changed to "fix" this. It is how the model reads the data, and adjus
 | Same month last year (reference) | 88.1 | 89.9 | below 0.001 |
 | ARIMA | 202.6 | 215.4 | below 0.001 |
 
-The pipeline now takes about a minute and a half instead of six and a half, since Prophet took most of the time. The Prophet and exponential smoothing code is still in `remittrend/models/` but nothing uses it.
+The pipeline now takes about a minute and a half instead of six and a half, since Prophet took most of the time. The Prophet and exponential smoothing code was later deleted from `remittrend/models/`, since nothing used it.
 
 **Tested, not adopted: other XGBoost settings and features.** `scripts/xgb_experiments.py` scores variants on the same five windows (results in `paper/tables/xgb_experiments.csv`). A wider settings search raised the average RMSE to 20.2. Adding the exchange rate, inflation, the real exchange rate or the land-based and country shares raised it to between 22 and 37. Adding a 12-month lag, volatility and month sin/cos lowered it to 14.9, but not by more than chance (p = 0.12), so the features shown at the midterm were kept.
 

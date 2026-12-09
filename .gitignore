@@ -37,7 +37,3 @@ Thumbs.db
 /midterm_demo_simple.ipynb
 /results.ipynb
 /notebooks/midterm_demo.ipynb
-
-# Dropped models (Prophet, exponential smoothing)
-/remittrend/models/prophet_model.py
-/remittrend/models/smoothing.py
