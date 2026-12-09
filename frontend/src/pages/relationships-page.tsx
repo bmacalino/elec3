@@ -51,6 +51,18 @@ function grangerSentence(item: Indicator): string {
   return `Granger test: past values of this indicator help predict remittances when ${item.granger_significant_lags.join(", ")} lags are included.`
 }
 
+/** The finding of the page in one sentence, from the Granger tests in every check. */
+function conclusionSentence(data: Relationships): string {
+  const { same_conclusion, helps_predict } = data.sensitivity
+  if (same_conclusion && !helps_predict) {
+    return "None of the indicators reliably helps predict remittance growth, in any of the checks, so the forecasts use past remittances only."
+  }
+  if (same_conclusion) {
+    return "The indicators help predict remittance growth in every check."
+  }
+  return "Whether the indicators help predict remittances depends on the sample and differencing choices; see the checks below."
+}
+
 export function RelationshipsPage() {
   const state = useApi<Relationships>("/api/relationships")
 
@@ -58,6 +70,15 @@ export function RelationshipsPage() {
     <PageBody state={state} needs={["monthly", "analysis"]}>
       {(data) => (
         <>
+          <Card>
+            <CardHeader>
+              <CardDescription>Conclusion</CardDescription>
+              <CardTitle className="max-w-3xl text-lg leading-snug font-semibold">
+                {conclusionSentence(data)}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+
           <Alert className="max-w-3xl">
             <Info />
             <AlertTitle>These results show association, not cause</AlertTitle>
@@ -70,13 +91,9 @@ export function RelationshipsPage() {
 
           <section aria-labelledby="series-heading" className="flex flex-col gap-4">
             <h2 id="series-heading" className="text-base font-medium">
-              The three series on the same year-on-year basis
+              The three series together
             </h2>
-            <div className="grid gap-4 xl:grid-cols-3">
-              {data.series.map((chart) => (
-                <ChartCard key={chart.key} chart={chart} height={240} />
-              ))}
-            </div>
+            <ChartCard chart={data.series} height={320} />
           </section>
 
           <section aria-labelledby="lags-heading" className="flex flex-col gap-4">

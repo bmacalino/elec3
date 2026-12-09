@@ -53,15 +53,16 @@ Tester: ________________  Date: ____________  Browser: ________________
 |---|---|---|---|---|---|---|
 | 5.1 | Peak months are named | Open Seasonality | "Usually highest in" starts with Dec | `test_decomposition_adds_up_and_december_is_the_peak` | | |
 | 5.2 | Seasonal index chart | Look at the first chart | Twelve bars drawn up or down from 100; December is the tallest, about 115.6; months above 100 are coloured | `test_seasonal_index_recovers_a_known_pattern` | | |
-| 5.3 | Heat map | Switch between the two tabs | Month-by-year grid in both views; December is the strongest column | | | |
+| 5.3 | Heat map | Look at the grid | Month-by-year grid against the level of its time; December is the strongest column | `test_seasonality_page_has_no_repeated_charts` | | |
 | 5.4 | Decomposition | Look at the three small charts | Trend, seasonal and remainder charts are shown | same as 5.1 | | |
 
 ## 6. Relationship analysis
 
 | No. | Test case | Steps | Expected result | Automated check | Actual result | Pass |
 |---|---|---|---|---|---|---|
+| 6.0 | Conclusion is stated | Open Relationships | The first card says no indicator reliably helps predict remittance growth, so the forecasts use past remittances only | `test_relationships_page_reports_the_robustness_checks` | | |
 | 6.1 | Caution is shown | Open Relationships | A notice says the results show association, not cause | | | |
-| 6.2 | Side-by-side series | Look at the first three charts | Remittances, exchange rate change and inflation on a year-on-year basis | | | |
+| 6.2 | Combined series | Look at the first chart | Remittances, exchange rate change and inflation as three lines on one percent axis, with a legend | `test_relationships_page_draws_the_three_series_on_one_chart` | | |
 | 6.3 | Lagged correlations | Look at the three bar charts | Bars for lags 0 to 12 for each indicator, with a sentence naming the strongest lag | `test_lagged_correlation_and_granger_find_a_known_lag` | | |
 | 6.4 | Granger results | Read the Granger table | P-values for 1 to 6 lags and a Yes/No verdict for each indicator | `test_relationship_analysis_of_real_data` | | |
 | 6.5 | Robustness checks | Read "Do the results hold under other choices?" | Each indicator is tested on the whole period and from January 2022; two are also tested without differencing; every row says No | `test_relationship_checks_reuse_the_same_tests`, `test_relationships_page_reports_the_robustness_checks` | | |

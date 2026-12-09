@@ -188,6 +188,21 @@ def test_trends_match_the_proposal(client, ready, saved_vintage):
     assert not years[2026]["complete"]
 
 
+def test_seasonality_page_has_no_repeated_charts(client, ready):
+    # The calendar-month averages are in the table, and a heat map in US$
+    # mostly shows growth, so only the seasonal index and the relative map remain.
+    body = client.get("/api/seasonality").get_json()
+    assert set(body["charts"]) == {"index", "heatmap_relative"}
+    assert len(body["decomposition"]) == 3
+
+
+def test_relationships_page_draws_the_three_series_on_one_chart(client, ready, saved_monthly):
+    body = client.get("/api/relationships").get_json()
+    traces = body["series"]["figure"]["data"]
+    assert [trace["name"] for trace in traces] == ["Cash remittances", "Peso per US dollar", "Inflation rate"]
+    assert all(len(trace["y"]) == len(saved_monthly) for trace in traces)
+
+
 def test_relationships_page_reports_the_robustness_checks(client, ready):
     body = client.get("/api/relationships").get_json()
     sensitivity = body["sensitivity"]

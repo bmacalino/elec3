@@ -97,9 +97,7 @@ export type Seasonality = {
   profile: { month: number; label: string; average: number; seasonal_index: number; rank: number }[]
   charts: {
     index: ChartBlock
-    average: ChartBlock
     heatmap_relative: ChartBlock
-    heatmap_level: ChartBlock
   }
   decomposition: ChartBlock[]
   study_period: string
@@ -127,7 +125,7 @@ export type Relationships = {
   study_period: string
   significance: number
   target_label: string
-  series: ChartBlock[]
+  series: ChartBlock
   stationarity: {
     series: string
     label: string

@@ -3,7 +3,6 @@ import { Num, NumHead, TableCard } from "@/components/data-table"
 import { StatCard } from "@/components/kpi-card"
 import { PageBody } from "@/components/page-body"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useApi } from "@/lib/api"
 import { decimal } from "@/lib/format"
 import type { Seasonality } from "@/lib/types"
@@ -39,23 +38,9 @@ export function SeasonalityPage() {
             />
           </section>
 
-          <div className="grid gap-4 xl:grid-cols-2">
-            <ChartCard chart={data.charts.index} height={300} />
-            <ChartCard chart={data.charts.average} height={300} />
-          </div>
+          <ChartCard chart={data.charts.index} height={300} />
 
-          <Tabs defaultValue="relative">
-            <TabsList>
-              <TabsTrigger value="relative">Against the level of the time</TabsTrigger>
-              <TabsTrigger value="level">In US dollars</TabsTrigger>
-            </TabsList>
-            <TabsContent value="relative">
-              <ChartCard chart={data.charts.heatmap_relative} height={340} />
-            </TabsContent>
-            <TabsContent value="level">
-              <ChartCard chart={data.charts.heatmap_level} height={340} />
-            </TabsContent>
-          </Tabs>
+          <ChartCard chart={data.charts.heatmap_relative} height={340} />
 
           <section aria-labelledby="decomposition-heading" className="flex flex-col gap-4">
             <div>

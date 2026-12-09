@@ -505,16 +505,6 @@ def seasonality() -> dict:
                     [row["seasonal_index"] for row in profile], y_title="Seasonal index", baseline=100
                 ),
             },
-            "average": {
-                "title": "Average remittance by calendar month",
-                "subtitle": f"US$ million, average of {years[0]}–{years[-1]}",
-                "figure": figures.month_bars(
-                    [row["average"] for row in profile],
-                    y_title=figures.USD,
-                    baseline=sum(row["average"] for row in profile) / 12,
-                    value_format=",.0f",
-                ),
-            },
             "heatmap_relative": {
                 "title": "Each month against the level of its time",
                 "subtitle": "Percent of the 12-month average centred on that month; "
@@ -523,11 +513,6 @@ def seasonality() -> dict:
                     [year for year, _ in relative], [row for _, row in relative],
                     colorbar_title="Percent", diverging_around=100, value_format=".1f",
                 ),
-            },
-            "heatmap_level": {
-                "title": "Remittances by month and year",
-                "subtitle": "US$ million",
-                "figure": figures.heatmap(by_year["years"], by_year["values"], colorbar_title=figures.USD),
             },
         },
         "decomposition": [
@@ -548,33 +533,27 @@ def relationships() -> dict:
     observations = len(monthly) - 1
     threshold = 1.96 / observations**0.5
 
-    series = [
-        {
-            "key": "cash_yoy",
-            "title": "Cash remittances, change from a year earlier",
-            "subtitle": "Percent",
-            "figure": figures.series_chart(months, monthly[TARGET_YOY].tolist(), "Cash remittances",
-                                           y_title="Percent", value_format="+.2f", suffix="%",
-                                           zero_line=True),
-        },
-        {
-            "key": "fx_yoy",
-            "title": "Peso per US dollar, change from a year earlier",
-            "subtitle": "Percent; above zero means a weaker peso",
-            "figure": figures.series_chart(months, monthly["php_per_usd_yoy_pct"].tolist(),
-                                           "Peso per US dollar", y_title="Percent",
-                                           color=figures.SERIES[1], value_format="+.2f", suffix="%",
-                                           zero_line=True),
-        },
-        {
-            "key": "inflation",
-            "title": "Inflation rate",
-            "subtitle": "Percent, year on year",
-            "figure": figures.series_chart(months, monthly["inflation_yoy_pct"].tolist(), "Inflation rate",
-                                           y_title="Percent", color=figures.SERIES[2],
-                                           value_format=".1f", suffix="%"),
-        },
-    ]
+    # The three series on one axis. Each is also charted on its own on the
+    # Historical data and Trends pages; here the point is to see them together.
+    x = figures.dates(months)
+    series = {
+        "key": "series",
+        "title": "Remittances, exchange rate and inflation",
+        "subtitle": "Percent, each against the same month a year earlier; "
+        "above zero for the peso means a weaker peso",
+        "figure": figures.figure(
+            [
+                figures.line(x, monthly[TARGET_YOY].tolist(), "Cash remittances", figures.SERIES[0],
+                             value_format="+.2f", suffix="%"),
+                figures.line(x, monthly["php_per_usd_yoy_pct"].tolist(), "Peso per US dollar",
+                             figures.SERIES[1], value_format="+.2f", suffix="%"),
+                figures.line(x, monthly["inflation_yoy_pct"].tolist(), "Inflation rate",
+                             figures.SERIES[2], value_format=".1f", suffix="%"),
+            ],
+            y_title="Percent",
+            shapes=[figures.reference_line(0, dash="solid")],
+        ),
+    }
 
     indicators = []
     for item in related["indicators"]:
