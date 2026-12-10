@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-15T01:15:48+08:00",
+ "generated": "2026-12-09T23:58:12+08:00",
  "study_period": {
   "start": "2019-01",
   "end": "2026-06",
@@ -48,7 +48,7 @@
    "bytes": 138577,
    "sha256": "0fb66e93499734c17cd198c151292bc6eda0b57ea0ac7ffe7cce8de72e4b8b68",
    "workbook_last_saved": "2026-09-11T05:12:00Z",
-   "copied_to_this_folder": "2026-10-13T12:22:55",
+   "copied_to_this_folder": "2026-12-09T23:47:02",
    "covers": [
     "2005-01",
     "2026-06"
@@ -61,7 +61,7 @@
    "bytes": 3090011,
    "sha256": "d1c2613a8a5b7e618ce22b9e51f8d8a5616425e0b658babae3f8de1183f7b487",
    "workbook_last_saved": "2026-09-11T05:11:24Z",
-   "copied_to_this_folder": "2026-10-13T12:22:40",
+   "copied_to_this_folder": "2026-12-09T23:47:02",
    "covers": null
   },
   {
@@ -71,7 +71,7 @@
    "bytes": 206054,
    "sha256": "dcad78a11af0aca6bdb3a11e0ae0a61e6bc4662facde8a5991e863eedf59dd71",
    "workbook_last_saved": "2026-10-01T08:52:29Z",
-   "copied_to_this_folder": "2026-10-13T11:36:57",
+   "copied_to_this_folder": "2026-12-09T23:47:02",
    "covers": [
     "1945-01",
     "2026-09"
@@ -84,7 +84,7 @@
    "bytes": 1629,
    "sha256": "03d91d90472d2af5806261f44f79db91012a62e0f0e2a2f6fd43944ec3216181",
    "workbook_last_saved": null,
-   "copied_to_this_folder": "2026-10-13T11:36:25",
+   "copied_to_this_folder": "2026-12-09T23:47:02",
    "covers": [
     "2019-01",
     "2026-08"
@@ -119,7 +119,7 @@
  ],
  "software": {
   "python": "3.13.7",
-  "platform": "Windows-11-10.0.26200-SP0",
+  "platform": "Windows-11-10.0.26300-SP0",
   "pandas": "3.0.6",
   "numpy": "2.4.6",
   "scipy": "1.18.1",

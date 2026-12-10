@@ -30,7 +30,7 @@ npm --prefix frontend run build
 
 Open http://127.0.0.1:5050. Once the frontend is built, the app runs without an internet connection.
 
-The first command takes about a minute and a half, most of it choosing the model settings for each test window. Run it again whenever a raw file changes. The fitted models it saves in `artifacts/models` are not kept in git, so run it once on each computer.
+The first command takes about a minute and a half, most of it choosing the model settings for each test window. Run it again whenever a raw file changes. The fitted models it saves in `artifacts/models` are not kept in git, so run it once on each computer. The built frontend in `frontend/dist` is not kept in git either: after cloning, run the build before `run.py`, and again after changing anything in `frontend/`. Until then the app answers every page with a message saying the frontend has not been built.
 
 ## The pipeline
 
