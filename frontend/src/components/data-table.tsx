@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from "react"
+import type { LucideIcon } from "lucide-react"
 
+import { IconTile } from "@/components/icon-tile"
 import {
   Card,
   CardContent,
@@ -25,20 +27,31 @@ export function TableCard({
   description,
   action,
   scroll = false,
+  icon,
+  tone = "--tone-blue",
+  footer,
   children,
 }: {
   title: string
   description?: ReactNode
   action?: ReactNode
   scroll?: boolean
+  /** Set on a coloured tile before the title. */
+  icon?: LucideIcon
+  tone?: string
+  /** A note under the table, such as its sources. */
+  footer?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card className="min-w-0">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
+        <div className="flex items-center gap-3">
+          {icon && <IconTile icon={icon} tone={tone} />}
+          <div className="flex flex-col gap-1">
+            <CardTitle className={icon ? "text-lg font-bold" : undefined}>{title}</CardTitle>
+            {description && <CardDescription>{description}</CardDescription>}
+          </div>
         </div>
         {action}
       </CardHeader>
@@ -51,6 +64,7 @@ export function TableCard({
         >
           {children}
         </div>
+        {footer && <p className="mt-3 text-xs text-muted-foreground">{footer}</p>}
       </CardContent>
     </Card>
   )

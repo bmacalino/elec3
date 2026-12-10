@@ -1,3 +1,5 @@
+import { Activity, ArrowDownToLine, ArrowUpToLine } from "lucide-react"
+
 import { ChartCard } from "@/components/chart-card"
 import { Num, NumHead, TableCard } from "@/components/data-table"
 import { StatCard } from "@/components/kpi-card"
@@ -23,16 +25,22 @@ export function SeasonalityPage() {
           <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
             <StatCard
               title="Usually highest in"
+              icon={ArrowUpToLine}
+              tone="--tone-green"
               value={data.highest_months.join(", ")}
               caption="The three calendar months with the highest seasonal index"
             />
             <StatCard
               title="Usually lowest in"
+              icon={ArrowDownToLine}
+              tone="--tone-rose"
               value={data.lowest_months.join(", ")}
               caption="The three calendar months with the lowest seasonal index"
             />
             <StatCard
               title="Seasonal pattern"
+              icon={Activity}
+              tone="--tone-violet"
               value={strengthWord(data.strength)}
               caption={`Strength ${decimal(data.strength, 2)} on a scale from 0 (none) to 1, from the STL decomposition of ${data.study_period}`}
             />

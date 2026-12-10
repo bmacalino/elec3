@@ -1,11 +1,23 @@
-import { Info } from "lucide-react"
+import type * as React from "react"
+import {
+  ChartLine,
+  DollarSign,
+  FlaskConical,
+  Info,
+  Lightbulb,
+  Percent,
+  ShieldCheck,
+  ShoppingBasket,
+  Timer,
+  Waves,
+  type LucideIcon,
+} from "lucide-react"
 
 import { Chart } from "@/components/chart"
 import { ChartCard } from "@/components/chart-card"
 import { Num, NumHead, TableCard } from "@/components/data-table"
+import { IconTile } from "@/components/icon-tile"
 import { PageBody } from "@/components/page-body"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi } from "@/lib/api"
@@ -32,7 +44,45 @@ const VERDICTS = {
 }
 
 function Verdict({ yes, yesText, noText }: { yes: boolean; yesText: string; noText: string }) {
-  return <Badge variant={yes ? "default" : "outline"}>{yes ? yesText : noText}</Badge>
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        yes ? "bg-(--delta-good)/10 text-(--delta-good)" : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {yes ? yesText : noText}
+    </span>
+  )
+}
+
+/** Icon and colour of each indicator's card, by its key. */
+const INDICATOR_LOOKS: Record<string, { icon: LucideIcon; tone: string }> = {
+  php_per_usd_avg: { icon: DollarSign, tone: "--tone-green" },
+  php_per_usd_yoy_pct: { icon: Percent, tone: "--tone-blue" },
+  inflation_yoy_pct: { icon: ShoppingBasket, tone: "--tone-violet" },
+}
+
+/** Tinted header row, matching the other pages' tables. */
+const HEADER_CLASS = "[&_th]:font-semibold [&_tr]:border-0 [&_tr]:bg-accent"
+
+function SectionHeading({ id, icon, tone, title, children }: {
+  id: string
+  icon: LucideIcon
+  tone: string
+  title: string
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <IconTile icon={icon} tone={tone} />
+      <div>
+        <h2 id={id} className="text-lg font-bold">
+          {title}
+        </h2>
+        {children && <p className="max-w-3xl text-sm text-muted-foreground">{children}</p>}
+      </div>
+    </div>
+  )
 }
 
 function correlationSentence(item: Indicator): string {
@@ -70,75 +120,93 @@ export function RelationshipsPage() {
     <PageBody state={state} needs={["monthly", "analysis"]}>
       {(data) => (
         <>
-          <Card>
-            <CardHeader>
-              <CardDescription>Conclusion</CardDescription>
-              <CardTitle className="max-w-3xl text-lg leading-snug font-semibold">
-                {conclusionSentence(data)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <Card
+              style={{ "--tone": "var(--tone-amber)" } as React.CSSProperties}
+              className="flex-row items-start gap-4 px-5 py-5"
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-[11px] bg-(--tone)/10 text-(--tone)">
+                <Lightbulb className="size-5.5" strokeWidth={2.25} aria-hidden />
+              </span>
+              <div className="flex flex-col gap-1">
+                <p className="text-sm text-muted-foreground">Conclusion</p>
+                <p className="text-lg leading-snug font-bold">{conclusionSentence(data)}</p>
+              </div>
+            </Card>
 
-          <Alert className="max-w-3xl">
-            <Info />
-            <AlertTitle>These results show association, not cause</AlertTitle>
-            <AlertDescription>
-              The tests show whether remittances move together with the exchange rate and
-              inflation, and whether those indicators help predict remittances. They do not show
-              that one causes the other. Period: {data.study_period}.
-            </AlertDescription>
-          </Alert>
+            <div
+              role="note"
+              className="flex items-start gap-3 rounded-xl bg-primary/8 p-5 ring-1 ring-primary/15"
+            >
+              <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold">These results show association, not cause</p>
+                <p className="text-sm text-muted-foreground">
+                  The tests show whether remittances move together with the exchange rate and
+                  inflation, and whether those indicators help predict remittances. They do not show
+                  that one causes the other. Period: {data.study_period}.
+                </p>
+              </div>
+            </div>
+          </div>
 
-          <section aria-labelledby="series-heading" className="flex flex-col gap-4">
-            <h2 id="series-heading" className="text-base font-medium">
-              The three series together
-            </h2>
-            <ChartCard chart={data.series} height={320} />
-          </section>
+          <ChartCard chart={data.series} height={320} icon={ChartLine} tone="--tone-blue" />
 
           <section aria-labelledby="lags-heading" className="flex flex-col gap-4">
-            <div>
-              <h2 id="lags-heading" className="text-base font-medium">
-                Does the indicator lead remittances, and by how many months?
-              </h2>
-              <p className="max-w-3xl text-sm text-muted-foreground">
-                Each bar is the correlation between the year-on-year change in remittances and the
-                indicator that many months earlier. Bars beyond the dotted lines are statistically
-                significant at the {percent(data.significance * 100, 0)} level and are shown in
-                colour.
-              </p>
-            </div>
+            <SectionHeading
+              id="lags-heading"
+              icon={Timer}
+              tone="--tone-amber"
+              title="Does the indicator lead remittances, and by how many months?"
+            >
+              Each bar is the correlation between the year-on-year change in remittances and the
+              indicator that many months earlier. Bars beyond the dotted lines are statistically
+              significant at the {percent(data.significance * 100, 0)} level and are shown in
+              colour.
+            </SectionHeading>
             <div className="grid gap-4 xl:grid-cols-3">
-              {data.indicators.map((item) => (
-                <Card key={item.key}>
-                  <CardHeader>
-                    <CardTitle>{item.label}</CardTitle>
-                    <CardDescription>
-                      {item.differenced
-                        ? "Month-to-month change of the series, because the series itself is not stationary"
-                        : "The series as it is"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-3">
-                    <Chart
-                      figure={item.figure}
-                      label={`Correlation of remittances with ${item.label} at lags 0 to 12 months`}
-                      height={240}
-                    />
-                    <p className="text-sm">{correlationSentence(item)}</p>
-                    <p className="text-sm">{grangerSentence(item)}</p>
-                  </CardContent>
-                </Card>
-              ))}
+              {data.indicators.map((item) => {
+                const look = INDICATOR_LOOKS[item.key] ?? { icon: Waves, tone: "--tone-blue" }
+                return (
+                  <Card key={item.key} className="min-w-0">
+                    <CardHeader>
+                      <div className="flex items-center gap-3">
+                        <IconTile icon={look.icon} tone={look.tone} />
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <CardTitle className="font-bold">{item.label}</CardTitle>
+                          <CardDescription>
+                            {item.differenced
+                              ? "Month-to-month change of the series, because the series itself is not stationary"
+                              : "The series as it is"}
+                          </CardDescription>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex flex-1 flex-col gap-3">
+                      <Chart
+                        figure={item.figure}
+                        label={`Correlation of remittances with ${item.label} at lags 0 to 12 months`}
+                        height={240}
+                      />
+                      <div className="flex flex-col gap-2 text-sm">
+                        <p className="rounded-lg bg-muted/60 p-3">{correlationSentence(item)}</p>
+                        <p className="rounded-lg bg-muted/60 p-3">{grangerSentence(item)}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
             </div>
           </section>
 
           <TableCard
             title="Granger causality tests"
             description="P-value of the test that the indicator's past adds nothing to a forecast from remittances' own past. Below 0.05, the indicator helps."
+            icon={FlaskConical}
+            tone="--tone-violet"
           >
             <Table>
-              <TableHeader>
+              <TableHeader className={HEADER_CLASS}>
                 <TableRow>
                   <TableHead>Indicator</TableHead>
                   {data.indicators[0].granger.map((test) => (
@@ -178,9 +246,11 @@ export function RelationshipsPage() {
                 ? "The Granger tests reach the same conclusion every time."
                 : "The Granger tests do not reach the same conclusion every time, so the result depends on these choices."
             }`}
+            icon={ShieldCheck}
+            tone="--tone-green"
           >
             <Table>
-              <TableHeader>
+              <TableHeader className={HEADER_CLASS}>
                 <TableRow>
                   <TableHead>Indicator</TableHead>
                   <TableHead>Tested on</TableHead>
@@ -222,9 +292,11 @@ export function RelationshipsPage() {
           <TableCard
             title="Stationarity tests"
             description={`Two tests that ask opposite questions. ADF: a p-value below 0.05 means the series is stationary. KPSS: a p-value below 0.05 means it is not. The ADF test decides which form of each series is used; KPSS is a second opinion. The two indicators have a correlation of ${decimal(data.overlap.correlation, 2)} with each other (variance inflation factor ${decimal(data.overlap.variance_inflation_factor, 2)}).`}
+            icon={Waves}
+            tone="--tone-blue"
           >
             <Table>
-              <TableHeader>
+              <TableHeader className={HEADER_CLASS}>
                 <TableRow>
                   <TableHead>Series</TableHead>
                   <TableHead>Form</TableHead>
