@@ -28,7 +28,7 @@ export function TableCard({
   action,
   scroll = false,
   icon,
-  tone = "--tone-blue",
+  tone = "--tone-accent",
   footer,
   children,
 }: {

@@ -9,7 +9,11 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn(
+          // Every table: room at both ends of each row, inside the rounded header.
+          "w-full caption-bottom text-sm [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4",
+          className
+        )}
         {...props}
       />
     </div>
@@ -20,7 +24,11 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      // Every table has the same tinted, rounded header row.
+      className={cn(
+        "[&_th]:font-semibold [&_tr]:border-0 [&_tr]:bg-accent [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg",
+        className
+      )}
       {...props}
     />
   )

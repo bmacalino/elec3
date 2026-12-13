@@ -4,11 +4,12 @@ import {
   ArrowUp,
   Banknote,
   CalendarCheck,
+  CalendarRange,
   CalendarDays,
-  ChartNoAxesCombined,
   Coins,
   Minus,
   Percent,
+  Sigma,
   Target,
   type LucideIcon,
 } from "lucide-react"
@@ -76,13 +77,14 @@ export function DeltaLine({ delta, text }: { delta: Delta; text?: string }) {
 
 /** The colour and icon of each overview figure, by its key. */
 const LOOKS: Record<string, { tone: string; icon: LucideIcon }> = {
-  latest: { tone: "--tone-blue", icon: Coins },
-  mom: { tone: "--tone-green", icon: ChartNoAxesCombined },
-  yoy: { tone: "--tone-violet", icon: CalendarDays },
-  ytd: { tone: "--tone-amber", icon: CalendarCheck },
-  next: { tone: "--tone-orange", icon: Target },
-  exchange_rate: { tone: "--tone-teal", icon: Banknote },
-  inflation: { tone: "--tone-rose", icon: Percent },
+  latest: { tone: "--tone-accent", icon: Coins },
+  yoy: { tone: "--tone-accent", icon: CalendarDays },
+  ytd: { tone: "--tone-accent", icon: CalendarCheck },
+  next: { tone: "--tone-accent", icon: Target },
+  peak: { tone: "--tone-accent", icon: CalendarRange },
+  year: { tone: "--tone-accent", icon: Sigma },
+  exchange_rate: { tone: "--tone-accent", icon: Banknote },
+  inflation: { tone: "--tone-accent", icon: Percent },
 }
 
 /** US$ million as "US$3.22 B", short enough for the forecast's range line. */
@@ -134,7 +136,7 @@ export function StatCard({
   value,
   caption,
   icon: Icon,
-  tone = "--tone-blue",
+  tone = "--tone-accent",
 }: {
   title: string
   value: React.ReactNode

@@ -1,4 +1,4 @@
-import { Download } from "lucide-react"
+import { Award, ChartColumn, Download, FlaskConical, Gauge, ChartLine, Table2, TableProperties } from "lucide-react"
 
 import { ChartCard } from "@/components/chart-card"
 import { Num, NumHead, TableCard } from "@/components/data-table"
@@ -55,29 +55,49 @@ export function ModelsPage() {
       {(data) => {
         const selected = data.models.find((row) => row.key === data.selected)
         const tied = data.selection.not_different
+        const beaten = data.models.filter((row) => row.different === true).map((row) => row.name)
         return (
           <>
             <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
-              <StatCard title="Main model" value={data.best.name} caption={ruleCaption(data)} />
+              <StatCard
+                title="Main model"
+                icon={Award}
+                tone="--tone-accent"
+                value={data.best.name}
+                caption={ruleCaption(data)}
+              />
               <StatCard
                 title="Its average error"
+                icon={Gauge}
+                tone="--tone-accent"
                 value={`${usd(data.best.rolling_rmse)} RMSE`}
                 caption={`Over ${data.selection.windows} twelve-month test windows. On the latest, ${data.split.test}: ${usd(data.best.rmse)} RMSE, ${percent(data.best.mape, 2)} away from the actual value on average.`}
               />
               <StatCard
-                title="Cannot be told apart from it"
-                value={tied.length > 0 ? list(tied) : "No other model"}
-                caption={`A Diebold–Mariano test on the ${data.selection.forecasts_compared} monthly forecasts in the test windows cannot rule out that the difference is chance. A model whose errors swing widely between windows can appear here even with a higher average error. The other models are less accurate by more than chance.`}
+                title="Clearly more accurate than"
+                icon={FlaskConical}
+                tone="--tone-accent"
+                value={tied.length === 0 ? "Every other model" : list(beaten)}
+                caption={`A Diebold–Mariano test on the ${data.selection.forecasts_compared} monthly forecasts in the test windows: the gap in error is larger than chance would explain.${
+                  tied.length > 0
+                    ? ` It cannot be told apart from ${list(tied)}, whose errors swing widely between windows.`
+                    : ""
+                }`}
               />
             </section>
 
-            <ChartCard chart={data.charts.rmse} height={360} />
+            <ChartCard chart={data.charts.rmse} height={360} icon={ChartColumn} tone="--tone-accent" />
 
             <TableCard
               title="Error of every model"
-              description={`US$ million; lower is better. The first number column is the average over the ${data.selection.windows} test windows and decides the main model. MAE, RMSE and MAPE are for the latest window, ${data.split.test}. The p-value tests whether a model's errors differ from the main model's; below 0.05 they do.`}
+              description={`US$ million; lower is better. MAE, RMSE and MAPE are for the latest test window, ${data.split.test}; the average over all ${data.selection.windows} windows, which decides the main model, is in the chart above. The p-value tests whether a model's errors differ from the main model's; below 0.05 they do.`}
+              icon={Table2}
               action={
-                <Button asChild variant="outline" size="sm">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="border-primary/60 font-semibold text-primary hover:bg-primary/5 hover:text-primary"
+                >
                   <a href="/api/models.csv" download>
                     <Download aria-hidden />
                     Download CSV
@@ -89,7 +109,6 @@ export function ModelsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Model</TableHead>
-                    <NumHead>Average RMSE</NumHead>
                     <NumHead>MAE</NumHead>
                     <NumHead>RMSE</NumHead>
                     <NumHead>MAPE</NumHead>
@@ -108,9 +127,6 @@ export function ModelsPage() {
                           {!row.candidate && <Badge variant="outline">Reference only</Badge>}
                         </span>
                       </TableCell>
-                      <Num className={row.is_best ? "font-medium" : ""}>
-                        {decimal(row.rolling_rmse, 1)}
-                      </Num>
                       <Num>{decimal(row.mae, 1)}</Num>
                       <Num>{decimal(row.rmse, 1)}</Num>
                       <Num>{percent(row.mape, 2)}</Num>
@@ -119,7 +135,7 @@ export function ModelsPage() {
                       <Num>
                         {row.coverage ? `${row.coverage.inside} of ${row.coverage.months}` : ""}
                       </Num>
-                      <TableCell className="text-muted-foreground">{row.spec}</TableCell>
+                      <TableCell className="min-w-56 text-muted-foreground whitespace-normal">{row.spec}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -128,6 +144,7 @@ export function ModelsPage() {
 
             <TableCard
               title="Error in each test window"
+              icon={TableProperties}
               description="RMSE in US$ million. Each column is the last month of data the models were given; they then forecast the next 12 months. Settings were chosen again for every window, using only the months up to it."
             >
               <Table>
@@ -182,7 +199,7 @@ export function ModelsPage() {
                   </Select>
                 </div>
               </div>
-              <ChartCard chart={data.charts.actual_vs_predicted} height={340}>
+              <ChartCard chart={data.charts.actual_vs_predicted} height={340} icon={ChartLine} tone="--tone-accent">
                 {selected?.interval_method === "backtest" && (
                   <p className="text-sm text-muted-foreground">
                     The shaded interval is the size that would have contained 95% of this model's
@@ -194,6 +211,7 @@ export function ModelsPage() {
               <TableCard
                 title={`Predictions of ${selected?.name ?? "the selected model"}`}
                 description="US$ million. Every prediction was made from the training months alone, before any of these months were known."
+                icon={Table2}
               >
                 <Table>
                   <TableHeader>

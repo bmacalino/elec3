@@ -23,7 +23,7 @@ export function ChartCard({
   chart: ChartBlock
   /** Drawn before the title. */
   icon?: LucideIcon
-  /** With an icon: a colour variable such as "--tone-blue", to set the icon on a tile of that colour. */
+  /** With an icon: a colour variable such as "--tone-accent", to set the icon on a tile of that colour. */
   tone?: string
   height?: number
   /** Shown under the chart: a legend or a note. */

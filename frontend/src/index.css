@@ -94,7 +94,8 @@
     /* Text colour for a change that is good or bad. */
     --delta-good: #006300;
     --delta-bad: #b42828;
-    /* Tints for the coloured cards and icons. */
+    /* Icon tiles use one accent colour; green and rose only mark a rise or a fall. */
+    --tone-accent: #1f6fe0;
     --tone-blue: #2a78d6;
     --tone-green: #1a9a5c;
     --tone-sky: #2b8fd0;
@@ -122,6 +123,7 @@
     --popover: #111d31;
     --popover-foreground: oklch(0.985 0 0);
     --primary: #4b8ff0;
+    --tone-accent: #4b8ff0;
     --primary-foreground: #ffffff;
     --secondary: #1a2840;
     --secondary-foreground: oklch(0.985 0 0);

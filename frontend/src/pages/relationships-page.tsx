@@ -57,13 +57,11 @@ function Verdict({ yes, yesText, noText }: { yes: boolean; yesText: string; noTe
 
 /** Icon and colour of each indicator's card, by its key. */
 const INDICATOR_LOOKS: Record<string, { icon: LucideIcon; tone: string }> = {
-  php_per_usd_avg: { icon: DollarSign, tone: "--tone-green" },
-  php_per_usd_yoy_pct: { icon: Percent, tone: "--tone-blue" },
-  inflation_yoy_pct: { icon: ShoppingBasket, tone: "--tone-violet" },
+  php_per_usd_avg: { icon: DollarSign, tone: "--tone-accent" },
+  php_per_usd_yoy_pct: { icon: Percent, tone: "--tone-accent" },
+  inflation_yoy_pct: { icon: ShoppingBasket, tone: "--tone-accent" },
 }
 
-/** Tinted header row, matching the other pages' tables. */
-const HEADER_CLASS = "[&_th]:font-semibold [&_tr]:border-0 [&_tr]:bg-accent"
 
 function SectionHeading({ id, icon, tone, title, children }: {
   id: string
@@ -94,13 +92,6 @@ function correlationSentence(item: Indicator): string {
   return `${strongest}. Significant at ${item.significant_lags.length === 1 ? "lag" : "lags"} ${lags}; with 13 lags tested, one significant result can occur by chance.`
 }
 
-function grangerSentence(item: Indicator): string {
-  if (item.granger_significant_lags.length === 0) {
-    return "Granger test: past values of this indicator do not help predict remittances, at any of 1 to 6 lags."
-  }
-  return `Granger test: past values of this indicator help predict remittances when ${item.granger_significant_lags.join(", ")} lags are included.`
-}
-
 /** The finding of the page in one sentence, from the Granger tests in every check. */
 function conclusionSentence(data: Relationships): string {
   const { same_conclusion, helps_predict } = data.sensitivity
@@ -122,7 +113,7 @@ export function RelationshipsPage() {
         <>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Card
-              style={{ "--tone": "var(--tone-amber)" } as React.CSSProperties}
+              style={{ "--tone": "var(--tone-accent)" } as React.CSSProperties}
               className="flex-row items-start gap-4 px-5 py-5"
             >
               <span className="flex size-11 shrink-0 items-center justify-center rounded-[11px] bg-(--tone)/10 text-(--tone)">
@@ -150,13 +141,13 @@ export function RelationshipsPage() {
             </div>
           </div>
 
-          <ChartCard chart={data.series} height={320} icon={ChartLine} tone="--tone-blue" />
+          <ChartCard chart={data.series} height={320} icon={ChartLine} tone="--tone-accent" />
 
           <section aria-labelledby="lags-heading" className="flex flex-col gap-4">
             <SectionHeading
               id="lags-heading"
               icon={Timer}
-              tone="--tone-amber"
+              tone="--tone-accent"
               title="Does the indicator lead remittances, and by how many months?"
             >
               Each bar is the correlation between the year-on-year change in remittances and the
@@ -166,7 +157,7 @@ export function RelationshipsPage() {
             </SectionHeading>
             <div className="grid gap-4 xl:grid-cols-3">
               {data.indicators.map((item) => {
-                const look = INDICATOR_LOOKS[item.key] ?? { icon: Waves, tone: "--tone-blue" }
+                const look = INDICATOR_LOOKS[item.key] ?? { icon: Waves, tone: "--tone-accent" }
                 return (
                   <Card key={item.key} className="min-w-0">
                     <CardHeader>
@@ -188,10 +179,7 @@ export function RelationshipsPage() {
                         label={`Correlation of remittances with ${item.label} at lags 0 to 12 months`}
                         height={240}
                       />
-                      <div className="flex flex-col gap-2 text-sm">
-                        <p className="rounded-lg bg-muted/60 p-3">{correlationSentence(item)}</p>
-                        <p className="rounded-lg bg-muted/60 p-3">{grangerSentence(item)}</p>
-                      </div>
+                      <p className="rounded-lg bg-muted/60 p-3 text-sm">{correlationSentence(item)}</p>
                     </CardContent>
                   </Card>
                 )
@@ -203,10 +191,10 @@ export function RelationshipsPage() {
             title="Granger causality tests"
             description="P-value of the test that the indicator's past adds nothing to a forecast from remittances' own past. Below 0.05, the indicator helps."
             icon={FlaskConical}
-            tone="--tone-violet"
+            tone="--tone-accent"
           >
             <Table>
-              <TableHeader className={HEADER_CLASS}>
+              <TableHeader>
                 <TableRow>
                   <TableHead>Indicator</TableHead>
                   {data.indicators[0].granger.map((test) => (
@@ -247,26 +235,34 @@ export function RelationshipsPage() {
                 : "The Granger tests do not reach the same conclusion every time, so the result depends on these choices."
             }`}
             icon={ShieldCheck}
-            tone="--tone-green"
+            tone="--tone-accent"
           >
             <Table>
-              <TableHeader className={HEADER_CLASS}>
+              <TableHeader>
                 <TableRow>
                   <TableHead>Indicator</TableHead>
                   <TableHead>Tested on</TableHead>
                   <NumHead>Strongest correlation</NumHead>
                   <NumHead>At lag (months)</NumHead>
                   <TableHead>Significant lags</TableHead>
-                  <NumHead>Lowest Granger p-value</NumHead>
+                  <NumHead>Lowest Granger p</NumHead>
                   <TableHead>Helps predict</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.sensitivity.rows.flatMap((row) =>
-                  row.results.map((result) => (
+                  row.results.map((result, index) => (
                     <TableRow key={`${row.label}-${result.key}`}>
-                      <TableCell>{row.label}</TableCell>
-                      <TableCell>{result.label}</TableCell>
+                      {index === 0 && (
+                        <TableCell
+                          rowSpan={row.results.length}
+                          className="max-w-56 align-top font-medium whitespace-normal"
+                        >
+                          {row.label}
+                        </TableCell>
+                      )}
+                      {/* Not the first cell of its row, even where the indicator cell above spans it. */}
+                      <TableCell className="pl-2! whitespace-normal">{result.label}</TableCell>
                       <Num>{decimal(result.strongest_correlation, 2)}</Num>
                       <Num>{result.strongest_lag}</Num>
                       <TableCell>
@@ -293,10 +289,10 @@ export function RelationshipsPage() {
             title="Stationarity tests"
             description={`Two tests that ask opposite questions. ADF: a p-value below 0.05 means the series is stationary. KPSS: a p-value below 0.05 means it is not. The ADF test decides which form of each series is used; KPSS is a second opinion. The two indicators have a correlation of ${decimal(data.overlap.correlation, 2)} with each other (variance inflation factor ${decimal(data.overlap.variance_inflation_factor, 2)}).`}
             icon={Waves}
-            tone="--tone-blue"
+            tone="--tone-accent"
           >
             <Table>
-              <TableHeader className={HEADER_CLASS}>
+              <TableHeader>
                 <TableRow>
                   <TableHead>Series</TableHead>
                   <TableHead>Form</TableHead>

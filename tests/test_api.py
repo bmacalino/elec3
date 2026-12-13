@@ -110,13 +110,13 @@ def test_every_page_route_answers_with_clean_json(client, ready, path):
 def test_overview_cards_match_the_dataset(client, ready, saved_monthly):
     body = client.get("/api/overview").get_json()
     cards = {card["key"]: card for card in body["kpis"]}
-    assert list(cards) == ["latest", "mom", "yoy", "ytd", "next", "exchange_rate", "inflation"]
+    assert list(cards) == ["latest", "yoy", "ytd", "next", "peak", "year", "exchange_rate", "inflation"]
 
     cash = saved_monthly[TARGET]
     latest = cash.index[-1]
     assert body["latest_month"] == str(latest)
     assert cards["latest"]["value"] == pytest.approx(cash.iloc[-1])
-    assert cards["mom"]["value"] == pytest.approx((cash.iloc[-1] / cash.iloc[-2] - 1) * 100)
+    assert cards["latest"]["delta"]["value"] == pytest.approx((cash.iloc[-1] / cash.iloc[-2] - 1) * 100)
     assert cards["yoy"]["value"] == pytest.approx((cash.iloc[-1] / cash.iloc[-13] - 1) * 100)
     assert cards["ytd"]["value"] == pytest.approx(cash[cash.index.year == latest.year].sum())
     assert cards["exchange_rate"]["value"] == pytest.approx(saved_monthly["php_per_usd_avg"].iloc[-1])
@@ -126,6 +126,14 @@ def test_overview_cards_match_the_dataset(client, ready, saved_monthly):
     # Up is not "good" for the exchange rate or inflation.
     assert cards["exchange_rate"]["delta"]["tone"] == "neutral"
     assert cards["inflation"]["delta"]["tone"] == "neutral"
+
+
+def test_overview_peak_card_is_the_highest_forecast_month(client, metrics):
+    body = client.get("/api/overview").get_json()
+    forecasts = json.loads(OUTPUTS["forecasts"].read_text())
+    mean = forecasts["models"][metrics["best_model"]]["mean"]
+    card = next(card for card in body["kpis"] if card["key"] == "peak")
+    assert card["value"] == pytest.approx(max(mean))
 
 
 def test_overview_forecast_card_uses_the_main_model(client, metrics):
@@ -138,7 +146,9 @@ def test_overview_forecast_card_uses_the_main_model(client, metrics):
     # The card carries the 95% interval of that forecast.
     assert card["range"]["lower"] == pytest.approx(table["lower"][0])
     assert card["range"]["lower"] < card["value"] < card["range"]["upper"]
-    assert len(body["highlights"]) == 4
+    # The year card adds up the same forecast.
+    year = next(card for card in body["kpis"] if card["key"] == "year")
+    assert year["value"] == pytest.approx(sum(table["mean"]))
 
 
 def test_history_respects_the_date_range(client, ready, saved_monthly):

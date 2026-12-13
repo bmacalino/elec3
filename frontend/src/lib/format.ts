@@ -22,6 +22,11 @@ export function usd(million: number): string {
   return `US$${decimal(million, 1)} million`
 }
 
+/** US$ million as a bare number of billions, for tables headed "US$ billion". */
+export function billions(million: number, digits = 2): string {
+  return decimal(million / 1000, digits)
+}
+
 export function signedUsd(million: number): string {
   return `${million < 0 ? MINUS : "+"}${usd(Math.abs(million))}`
 }

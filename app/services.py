@@ -135,7 +135,7 @@ def _model_rows(metrics: dict) -> dict:
 # ---- overview ----
 
 def overview() -> dict:
-    monthly, forecasts, metrics, analysis = _require("monthly", "forecasts", "metrics", "analysis")
+    monthly, forecasts, metrics = _require("monthly", "forecasts", "metrics")
     cash = monthly[TARGET]
     latest, previous = cash.index[-1], cash.index[-2]
     year_ago = latest - 12
@@ -148,6 +148,16 @@ def overview() -> dict:
     next_month = pd.Period(forecasts["months"][0], freq="M")
     next_value = forecasts["models"][best["key"]]["mean"][0]
     next_range = [forecasts["models"][best["key"]][bound][0] for bound in ("lower", "upper")]
+    # The highest month of the main model's forecast, against the same month a year earlier.
+    best_mean = forecasts["models"][best["key"]]["mean"]
+    peak_index = max(range(len(best_mean)), key=lambda i: best_mean[i])
+    peak_month = pd.Period(forecasts["months"][peak_index], freq="M")
+    peak_value = best_mean[peak_index]
+    peak_before = cash.get(peak_month - 12)
+    # The whole forecast year, against the same months a year earlier.
+    forecast_months = [pd.Period(month, freq="M") for month in forecasts["months"]]
+    year_total = float(sum(best_mean))
+    year_before = float(sum(cash[month - 12] for month in forecast_months))
     rate = monthly[EXCHANGE_RATE]
     inflation = monthly["inflation_yoy_pct"]
     mom = _pct(cash[latest], cash[previous])
@@ -163,20 +173,12 @@ def overview() -> dict:
             "delta": _delta(mom, "percent", f"from {_long(previous)}"),
         },
         {
-            "key": "mom",
-            "title": "Change from last month",
-            "caption": f"{_long(latest)} against {_long(previous)}",
-            "value": mom,
-            "unit": "percent_change",
-            "delta": _delta(float(cash[latest] - cash[previous]), "usd_million", "in US dollars"),
-        },
-        {
             "key": "yoy",
             "title": "Change from last year",
             "caption": f"{_long(latest)} against {_long(year_ago)}",
             "value": yoy,
             "unit": "percent_change",
-            "delta": _delta(float(cash[latest] - cash[year_ago]), "usd_million", "in US dollars"),
+            "delta": _delta(float(cash[latest] - cash[year_ago]), "usd_million", f"from {_long(year_ago)}"),
         },
         {
             "key": "ytd",
@@ -205,6 +207,26 @@ def overview() -> dict:
             ),
         },
         {
+            "key": "peak",
+            "title": f"Highest month expected: {peak_month.strftime('%b %Y')}",
+            "caption": f"{_long(peak_month)}, {best['name']}",
+            "value": float(peak_value),
+            "unit": "usd_million",
+            "delta": _delta(
+                _pct(peak_value, peak_before) if peak_before is not None else 0.0,
+                "percent",
+                f"from {_long(peak_month - 12)}",
+            ),
+        },
+        {
+            "key": "year",
+            "title": f"Next {len(forecast_months)} months",
+            "caption": f"{_span(forecast_months[0], forecast_months[-1])}, {best['name']}",
+            "value": year_total,
+            "unit": "usd_million",
+            "delta": _delta(_pct(year_total, year_before), "percent", "from the same months a year earlier"),
+        },
+        {
             "key": "exchange_rate",
             "title": "Peso per US dollar",
             "caption": f"{_long(latest)}, monthly average",
@@ -230,80 +252,13 @@ def overview() -> dict:
 
     recent = cash.iloc[-HISTORY_MONTHS_ON_FORECAST_CHART:]
     table = {"months": forecasts["months"], **forecasts["models"][best["key"]]}
-    direction = trend.classify_trend(cash, cash.index[0], latest)
-    seasonal = analysis["seasonality"]
-    relationship = analysis["relationship"]
-    recent_check = next(item for item in relationship["checks"] if item["key"] == "recent")
-    recent_start = _long(pd.Period(recent_check["start"], freq="M"))
-    linked = [
-        item["label"] for item in relationship["indicators"] if item["granger_significant_lags"]
-    ]
-    linked_recently = [
-        item["label"] for item in recent_check["indicators"] if item["granger_significant_lags"]
-    ]
-    if linked:
-        relationship_text = "Past values of " + _join(linked) + " help predict remittances."
-    elif linked_recently:
-        relationship_text = (
-            "Over the whole period neither indicator helps predict remittances, but from "
-            f"{recent_start} {_join(linked_recently)} does."
-        )
-    else:
-        relationship_text = (
-            "Neither indicator's past values help predict remittances in the Granger tests, "
-            f"over the whole period or from {recent_start}."
-        )
-    selection = metrics["selection"]
-    # The runner-up, and whether the test can tell it apart from the main model.
-    runner_up = sorted(
-        (row for row in metrics["models"] if row["candidate"] and row["key"] != best["key"]),
-        key=lambda row: row[selection["metric"]],
-    )[0]
-    tied = not runner_up["versus_best"]["different"]
-
-    highlights = [
-        {
-            "title": "Trend",
-            "text": f"The 12-month average is {direction['direction']}, about "
-            f"{abs(direction['annual_change_pct']):.1f}% a year since "
-            f"{_long(pd.Period(direction['from'], freq='M'))}.",
-            "href": "/trends",
-        },
-        {
-            "title": "Seasonality",
-            "text": "Remittances are usually highest in "
-            + _join(seasonal["highest_months"])
-            + " and lowest in "
-            + _join(seasonal["lowest_months"])
-            + ".",
-            "href": "/seasonality",
-        },
-        {
-            "title": "Exchange rate and inflation",
-            "text": relationship_text,
-            "href": "/relationships",
-        },
-        {
-            "title": "Main model",
-            "text": f"{best['name']} has the {selection['description'][0].lower()}{selection['description'][1:]}: "
-            f"US${best[selection['metric']]:.1f} million."
-            + (
-                f" The runner-up, {runner_up['name']}, cannot be told apart from it statistically."
-                if tied
-                else ""
-            ),
-            "href": "/models",
-        },
-    ]
-
     return {
         "latest_month": str(latest),
         "kpis": kpis,
-        "highlights": highlights,
         "main_model": {"key": best["key"], "name": best["name"]},
         "chart": {
             "title": "Cash remittances and the 12-month forecast",
-            "subtitle": f"US$ million per month; forecast by {best['name']}",
+            "subtitle": f"US$ billion per month; forecast by {best['name']}",
             "figure": figures.forecast_chart(
                 recent.index, recent.tolist(), table, best["name"], interval_label=INTERVAL_LABEL
             ),
@@ -340,9 +295,9 @@ def history(start: str | None, end: str | None) -> dict:
         {
             "key": "cash",
             "title": "Cash remittances",
-            "subtitle": "US$ million per month",
-            "figure": figures.series_chart(months, part[TARGET].tolist(), "Cash remittances",
-                                           y_title=figures.USD),
+            "subtitle": "US$ billion per month",
+            "figure": figures.series_chart(months, figures.billions(part[TARGET].tolist()), "Cash remittances",
+                                           y_title=figures.USD_B, value_format=figures.BILLION_FORMAT),
         },
         {
             "key": "fx",
@@ -405,12 +360,17 @@ def trends(start: str | None, end: str | None) -> dict:
 
     moving = figures.figure(
         [
-            figures.line(x, part.tolist(), "Monthly", figures.NEUTRAL, width=1.5),
-            figures.line(x, averages["ma_3"].tolist(), "3-month average", figures.SERIES[2]),
-            figures.line(x, averages["ma_6"].tolist(), "6-month average", figures.SERIES[1]),
-            figures.line(x, averages["ma_12"].tolist(), "12-month average", figures.SERIES[0], width=3),
+            figures.line(x, figures.billions(part.tolist()), "Monthly", figures.NEUTRAL, width=1.5,
+                         value_format=figures.BILLION_FORMAT),
+            # The shorter averages start hidden so the chart is not crowded; the legend shows them.
+            figures.line(x, figures.billions(averages["ma_3"].tolist()), "3-month average",
+                         figures.SERIES[2], value_format=figures.BILLION_FORMAT, visible="legendonly"),
+            figures.line(x, figures.billions(averages["ma_6"].tolist()), "6-month average",
+                         figures.SERIES[1], value_format=figures.BILLION_FORMAT, visible="legendonly"),
+            figures.line(x, figures.billions(averages["ma_12"].tolist()), "12-month average",
+                         figures.SERIES[0], width=3, value_format=figures.BILLION_FORMAT),
         ],
-        y_title=figures.USD,
+        y_title=figures.USD_B,
     )
     change = figures.figure(
         [
@@ -452,7 +412,7 @@ def trends(start: str | None, end: str | None) -> dict:
         "charts": {
             "moving_averages": {
                 "title": "Monthly remittances and moving averages",
-                "subtitle": "US$ million; each average covers that month and the months before it",
+                "subtitle": "US$ billion; each average covers that month and the months before it. Click the 3- or 6-month average in the legend to show it.",
                 "figure": moving,
             },
             "change": {
@@ -482,13 +442,15 @@ def seasonality() -> dict:
         if any(value is not None for value in row)
     ]
 
-    def part_chart(key, title, subtitle, color, zero_line=False):
+    def part_chart(key, title, subtitle, zero_line=False):
+        # In US$ billion like the rest of the app, in one colour like the other single-series charts.
         return {
             "key": key,
             "title": title,
             "subtitle": subtitle,
-            "figure": figures.series_chart(months, parts[key], title, y_title=figures.USD,
-                                           color=color, zero_line=zero_line),
+            "figure": figures.series_chart(months, figures.billions(parts[key]), title,
+                                           y_title=figures.USD_B, value_format=",.3f",
+                                           zero_line=zero_line),
         }
 
     return {
@@ -516,9 +478,9 @@ def seasonality() -> dict:
             },
         },
         "decomposition": [
-            part_chart("trend", "Trend", "The level of remittances without the seasonal cycle", figures.SERIES[0]),
-            part_chart("seasonal", "Seasonal", "The part that repeats every year", figures.SERIES[1], True),
-            part_chart("residual", "Remainder", "What the trend and the season do not explain", figures.SERIES[2], True),
+            part_chart("trend", "Trend", "The level of remittances without the seasonal cycle"),
+            part_chart("seasonal", "Seasonal", "The part that repeats every year", True),
+            part_chart("residual", "Remainder", "What the trend and the season do not explain", True),
         ],
         "study_period": _span(monthly.index[0], monthly.index[-1]),
     }
@@ -866,7 +828,7 @@ def forecast(model: str | None, horizon: str | None) -> dict:
         },
         "chart": {
             "title": f"Forecast for {_span(first, last)}",
-            "subtitle": f"US$ million per month, {chosen['name']}",
+            "subtitle": f"US$ billion per month, {chosen['name']}",
             "figure": figures.forecast_chart(
                 recent.index, recent.tolist(), table, chosen["name"], interval_label=INTERVAL_LABEL
             ),
@@ -909,10 +871,12 @@ def sources(year: str | None) -> dict:
     x = figures.dates(by_source.index)
     source_chart = figures.figure(
         [
-            figures.line(x, by_source["land_based_usd_million"].tolist(), "Land-based", figures.SERIES[0]),
-            figures.line(x, by_source["sea_based_usd_million"].tolist(), "Sea-based", figures.SERIES[1]),
+            figures.line(x, figures.billions(by_source["land_based_usd_million"].tolist()), "Land-based",
+                         figures.SERIES[0], value_format=figures.BILLION_FORMAT),
+            figures.line(x, figures.billions(by_source["sea_based_usd_million"].tolist()), "Sea-based",
+                         figures.SERIES[1], value_format=figures.BILLION_FORMAT),
         ],
-        y_title=figures.USD,
+        y_title=figures.USD_B,
     )
     yearly = []
     for y, part in by_source.groupby(by_source.index.year):
@@ -964,16 +928,47 @@ def sources(year: str | None) -> dict:
         .sum()
         .unstack(0)
     )
-    indexed = annual / annual.iloc[0] * 100
+    # Change since the first complete year, in percent: +25% reads at once, an index of 125 does not.
+    change = annual / annual.iloc[0] * 100 - 100
+    years_x = [str(y) for y in change.index]
+    last = {name: float(change[name].iloc[-1]) for name in leaders}
+    # Each line is named at its end instead of in a legend. Labels closer than a set share of the
+    # axis are pushed apart so they do not overlap.
+    values = change[leaders].to_numpy().ravel()
+    span = float(values.max() - values.min()) or 1.0
+    gap = span * 0.13
+    placed = {}
+    for name in sorted(leaders, key=lambda n: last[n]):
+        below = max(placed.values(), default=None)
+        placed[name] = last[name] if below is None else max(last[name], below + gap)
     growth_chart = figures.figure(
         [
-            figures.line([str(y) for y in indexed.index], indexed[name].tolist(), name, figures.SERIES[i],
-                         mode="lines+markers", marker={"size": 8, "color": figures.SERIES[i]})
+            figures.line(years_x, change[name].tolist(), name, figures.SERIES[i],
+                         mode="lines+markers", marker={"size": 8, "color": figures.SERIES[i]},
+                         value_format="+.1f", suffix="%")
             for i, name in enumerate(leaders)
         ],
-        y_title=f"Index, {complete_years[0]} = 100",
-        shapes=[figures.reference_line(100)],
+        y_title=f"Change since {complete_years[0]}",
+        showlegend=False,
+        shapes=[figures.reference_line(0)],
         xaxis={"type": "category"},
+        yaxis={"ticksuffix": "%", "tickformat": ".0f"},
+        margin={"r": 150},
+        annotations=[
+            {
+                # The right edge of the plot, where the last year sits.
+                "x": 1,
+                "xref": "paper",
+                "y": placed[name],
+                "text": f"{name}<br><b>{last[name]:+.0f}%</b>",
+                "showarrow": False,
+                "xanchor": "left",
+                "xshift": 10,
+                "align": "left",
+                "font": {"size": 11, "color": figures.SERIES[i]},
+            }
+            for i, name in enumerate(leaders)
+        ],
     )
 
     period = _span(months_in_year[0], months_in_year[-1])
@@ -989,7 +984,7 @@ def sources(year: str | None) -> dict:
         "charts": {
             "source": {
                 "title": "Land-based and sea-based workers",
-                "subtitle": "US$ million per month",
+                "subtitle": "US$ billion per month",
                 "figure": source_chart,
             },
             "top": {
@@ -1002,7 +997,7 @@ def sources(year: str | None) -> dict:
             },
             "growth": {
                 "title": f"Growth of the five largest sources since {complete_years[0]}",
-                "subtitle": f"Yearly total as an index, {complete_years[0]} = 100; complete years only",
+                "subtitle": f"Change in each yearly total since {complete_years[0]}, in percent; complete years only",
                 "figure": growth_chart,
             },
         },

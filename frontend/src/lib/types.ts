@@ -38,7 +38,6 @@ export type MonthRange = {
 export type Overview = {
   latest_month: string
   kpis: Kpi[]
-  highlights: { title: string; text: string; href: string }[]
   main_model: { key: string; name: string }
   chart: ChartBlock
 }

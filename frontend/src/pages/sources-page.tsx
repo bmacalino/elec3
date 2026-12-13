@@ -1,3 +1,5 @@
+import { ChartColumnBig, Ship, Table2, TrendingUp } from "lucide-react"
+
 import { ChartCard } from "@/components/chart-card"
 import { Num, NumHead, TableCard } from "@/components/data-table"
 import { PageBody } from "@/components/page-body"
@@ -11,7 +13,7 @@ import {
 } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi, withQuery } from "@/lib/api"
-import { decimal, percent, signedPercent } from "@/lib/format"
+import { billions, decimal, percent, signedPercent } from "@/lib/format"
 import { useQueryParams } from "@/lib/query"
 import type { Sources } from "@/lib/types"
 
@@ -27,10 +29,11 @@ export function SourcesPage() {
             <h2 id="source-heading" className="text-base font-medium">
               By type of worker
             </h2>
-            <ChartCard chart={data.charts.source} height={320} />
+            <ChartCard chart={data.charts.source} height={320} icon={Ship} tone="--tone-accent" />
             <TableCard
               title="Yearly totals by type of worker"
-              description="US$ million. Sea-based workers are seafarers; all others are land-based."
+              icon={Table2}
+              description="US$ billion. Sea-based workers are seafarers; all others are land-based."
             >
               <Table>
                 <TableHeader>
@@ -46,9 +49,9 @@ export function SourcesPage() {
                   {data.yearly.map((row) => (
                     <TableRow key={row.year}>
                       <TableCell>{row.label}</TableCell>
-                      <Num>{decimal(row.land_based, 1)}</Num>
-                      <Num>{decimal(row.sea_based, 1)}</Num>
-                      <Num>{decimal(row.total, 1)}</Num>
+                      <Num>{billions(row.land_based)}</Num>
+                      <Num>{billions(row.sea_based)}</Num>
+                      <Num>{billions(row.total)}</Num>
                       <Num>{percent(row.sea_share)}</Num>
                     </TableRow>
                   ))}
@@ -90,12 +93,13 @@ export function SourcesPage() {
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <ChartCard chart={data.charts.top} height={380} />
-              <ChartCard chart={data.charts.growth} height={380} />
+              <ChartCard chart={data.charts.top} height={380} icon={ChartColumnBig} tone="--tone-accent" />
+              <ChartCard chart={data.charts.growth} height={380} icon={TrendingUp} tone="--tone-accent" />
             </div>
 
             <TableCard
               title={`Fifteen largest sources, ${data.period}`}
+              icon={Table2}
               description={`US$ million. ${data.country_count} countries and territories sent remittances in this period. Each change compares with the same months of ${data.year - 1}. Country names follow the list the Bangko Sentral ng Pilipinas adopted in July 2023; earlier figures are matched to those names.`}
             >
               <Table>

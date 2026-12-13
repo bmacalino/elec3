@@ -14,6 +14,14 @@ NEUTRAL = "token:chart-neutral"
 MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 USD = "US$ million"
+USD_B = "US$ billion"
+# Hover format for amounts in billions: to the nearest US$10 million.
+BILLION_FORMAT = ",.2f"
+
+
+def billions(values) -> list:
+    """US$ million to US$ billion, keeping gaps as None."""
+    return [None if value is None else value / 1000 for value in values]
 
 
 def dates(months) -> list[str]:
@@ -49,8 +57,13 @@ def bars(x, y, name, color, *, value_format=",.1f", suffix="", horizontal=False,
 
 
 def band(x, lower, upper, color, name) -> list[dict]:
-    """A shaded interval between two bounds."""
-    hidden = {"type": "scatter", "mode": "lines", "line": {"width": 0}, "hoverinfo": "skip"}
+    """A shaded interval between two bounds, with thin edges so a narrow band still shows."""
+    hidden = {
+        "type": "scatter",
+        "mode": "lines",
+        "line": {"width": 0.75, "color": f"{color}@0.55"},
+        "hoverinfo": "skip",
+    }
     return [
         {**hidden, "x": list(x), "y": list(upper), "showlegend": False},
         {
@@ -58,7 +71,7 @@ def band(x, lower, upper, color, name) -> list[dict]:
             "x": list(x),
             "y": list(lower),
             "fill": "tonexty",
-            "fillcolor": f"{color}@0.18",
+            "fillcolor": f"{color}@0.32",
             "name": name,
         },
     ]
@@ -75,6 +88,9 @@ def figure(traces, *, y_title=None, x_title=None, **layout) -> dict:
     layout = dict(layout)
     if y_title:
         layout.setdefault("yaxis", {})["title"] = {"text": y_title}
+    if y_title == USD_B:
+        # Billions need a decimal on every tick: 2.8, 3.0, 3.2, not 2.8, 3, 3.2.
+        layout["yaxis"].setdefault("tickformat", ",.1f")
     if x_title:
         layout.setdefault("xaxis", {})["title"] = {"text": x_title}
     return {"data": traces, "layout": layout}
@@ -94,25 +110,32 @@ def series_chart(months, values, name, *, y_title, color=SERIES[0], value_format
 
 
 def forecast_chart(history_months, history_values, forecast, model_name, *, interval_label) -> dict:
-    """Observed values followed by a forecast, with its interval where the model has one."""
+    """Observed values followed by a forecast, with its interval where the model has one.
+
+    Values come in US$ million and are drawn in US$ billion, the unit of the cards beside the chart.
+    """
     x_history = dates(history_months)
     x_forecast = dates(forecast["months"])
+    observed = billions(history_values)
+    mean = billions(forecast["mean"])
     traces = []
     if forecast["lower"][0] is not None:
-        traces += band(x_forecast, forecast["lower"], forecast["upper"], SERIES[1], interval_label)
-    traces.append(line(x_history, history_values, "Observed", SERIES[0]))
+        traces += band(x_forecast, billions(forecast["lower"]), billions(forecast["upper"]),
+                       SERIES[1], interval_label)
+    traces.append(line(x_history, observed, "Observed", SERIES[0], value_format=BILLION_FORMAT))
     # The forecast line starts at the last observed point so the two lines join.
     traces.append(
         line(
             [x_history[-1], *x_forecast],
-            [history_values[-1], *forecast["mean"]],
+            [observed[-1], *mean],
             f"Forecast ({model_name})",
             SERIES[1],
+            value_format=BILLION_FORMAT,
         )
     )
     return figure(
         traces,
-        y_title=USD,
+        y_title=USD_B,
         shapes=[reference_line(x_history[-1], horizontal=False)],
     )
 
@@ -151,9 +174,10 @@ def month_bars(values, *, y_title, baseline, value_format=".1f") -> dict:
     """Twelve bars, one per calendar month, drawn up or down from the baseline.
 
     Each bar's length is the distance from the baseline, so the chart does not
-    need an axis cut off above zero. Months above the baseline are highlighted.
+    need an axis cut off above zero. Months above the baseline are blue and months
+    below it red, the colours of the heat map that sits under this chart.
     """
-    colors = [SERIES[0] if value > baseline else NEUTRAL for value in values]
+    colors = [SERIES[0] if value > baseline else "token:chart-down" for value in values]
     trace = bars(MONTH_LABELS, [value - baseline for value in values], "", colors)
     trace["base"] = baseline
     trace["customdata"] = list(values)

@@ -19,7 +19,7 @@ import { PageBody } from "@/components/page-body"
 import { RangePicker } from "@/components/range-picker"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useApi, withQuery } from "@/lib/api"
-import { decimal, monthLabel, percent, signedPercent, usd } from "@/lib/format"
+import { billions, monthLabel, percent, signedPercent, usd } from "@/lib/format"
 import { useQueryParams } from "@/lib/query"
 import type { Trends } from "@/lib/types"
 
@@ -27,9 +27,9 @@ import type { Trends } from "@/lib/types"
 const DIRECTION: Record<string, { word: string; icon: LucideIcon; tone: string }> = {
   rising: { word: "Rising", icon: TrendingUp, tone: "--tone-green" },
   falling: { word: "Falling", icon: TrendingDown, tone: "--tone-rose" },
-  stable: { word: "Stable", icon: Minus, tone: "--tone-blue" },
+  stable: { word: "Stable", icon: Minus, tone: "--tone-accent" },
 }
-const NO_DIRECTION = { word: "Not available", icon: Minus, tone: "--tone-blue" }
+const NO_DIRECTION = { word: "Not available", icon: Minus, tone: "--tone-accent" }
 
 function directionCaption(data: Trends): string {
   const { direction, annual_change_pct, from, to } = data.direction
@@ -52,13 +52,13 @@ function YearlyTotals({ rows }: { rows: Trends["annual"] }) {
       title="Yearly totals"
       description="Each change compares with the same months of the year before."
       icon={CalendarDays}
-      tone="--tone-violet"
+      tone="--tone-accent"
     >
       <Table>
-        <TableHeader className="[&_th]:font-semibold [&_tr]:border-0 [&_tr]:bg-accent">
+        <TableHeader>
           <TableRow>
             <TableHead className="rounded-l-lg pl-4">Year</TableHead>
-            <NumHead className="w-[45%]">Total (US$ million)</NumHead>
+            <NumHead className="w-[45%]">Total (US$ billion)</NumHead>
             <NumHead>Per month</NumHead>
             <NumHead className="rounded-r-lg pr-4">Change</NumHead>
           </TableRow>
@@ -78,14 +78,14 @@ function YearlyTotals({ rows }: { rows: Trends["annual"] }) {
                 <div className="flex items-center justify-end gap-3">
                   <div className="hidden h-2 flex-1 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
                     <div
-                      className={`h-full rounded-full ${row.complete ? "bg-(--tone-violet)" : "bg-(--tone-violet)/40"}`}
+                      className={`h-full rounded-full ${row.complete ? "bg-(--tone-accent)" : "bg-(--tone-accent)/40"}`}
                       style={{ width: `${(row.total / largest) * 100}%` }}
                     />
                   </div>
-                  <span className="w-20">{decimal(row.total, 1)}</span>
+                  <span className="w-20">{billions(row.total)}</span>
                 </div>
               </Num>
-              <Num>{decimal(row.average, 1)}</Num>
+              <Num>{billions(row.average)}</Num>
               <Num className="pr-4">
                 {row.change_pct === null ? (
                   <span className="text-xs text-muted-foreground">No earlier year</span>
@@ -144,21 +144,21 @@ export function TrendsPage() {
               <StatCard
                 title="Total"
                 icon={Sigma}
-                tone="--tone-blue"
+                tone="--tone-accent"
                 value={usd(data.summary.total)}
                 caption={`${data.range.label}, ${data.summary.months} months`}
               />
               <StatCard
                 title="Average per month"
                 icon={Coins}
-                tone="--tone-amber"
+                tone="--tone-accent"
                 value={usd(data.summary.average)}
                 caption={`Highest in ${monthLabel(data.summary.highest_month)}, lowest in ${monthLabel(data.summary.lowest_month)}`}
               />
               <StatCard
                 title="First month to last month"
                 icon={ArrowRightLeft}
-                tone="--tone-violet"
+                tone="--tone-accent"
                 value={signedPercent(data.summary.change_pct)}
                 caption={`${usd(data.summary.first)} in ${monthLabel(data.range.start)}, ${usd(data.summary.last)} in ${monthLabel(data.range.end)}`}
               />
@@ -168,11 +168,11 @@ export function TrendsPage() {
               chart={data.charts.moving_averages}
               height={360}
               icon={TrendingUp}
-              tone="--tone-blue"
+              tone="--tone-accent"
             />
 
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <ChartCard chart={data.charts.change} height={340} icon={ChartColumn} tone="--tone-green" />
+              <ChartCard chart={data.charts.change} height={340} icon={ChartColumn} tone="--tone-accent" />
               <YearlyTotals rows={data.annual} />
             </div>
           </>
